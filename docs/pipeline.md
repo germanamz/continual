@@ -99,8 +99,9 @@ depends_on = ["fmt"]
   steps alike. It is a whole number of 1 or more, and only the root configuration holds it.
   Without it the limit is the number of CPUs, and `jobs = 1` runs one entry at a time
   ([pipelines](#pipelines)).
-- `[steps.<name>]` defines a step. A step name follows the rules of a check name: lowercase
-  ASCII letters, digits and single hyphens between them, starting with a letter.
+- `[steps.<name>]` defines a step. A step name follows the name rule: lowercase ASCII
+  letters, digits and single hyphens between them, starting with a letter
+  ([Workspace](workspace.md#library-crates)).
 - `run` makes it a tool step and `checks` makes it a check step; a step has exactly one of
   them. A step never says what it depends on.
 - `install` is the command Continual prints when the step's program is not found.
@@ -110,10 +111,10 @@ depends_on = ["fmt"]
   ([timeouts](#timeouts)).
 - `batch = true` lets a step whose `{files}` do not fit one command line run its tool once for
   each batch of them ([placeholders](#placeholders)).
-- `[pipelines.<name>]` defines a pipeline, named like a step. Its entries are an array,
-  `[[pipelines.<name>.steps]]`, which TOML keeps in the order written. Each entry names its
-  `step`, the entries above it that it `depends_on`, and whether it is `required` (by default
-  it is). A step appears at most once in a pipeline.
+- `[pipelines.<name>]` defines a pipeline, and its name follows the name rule too. Its
+  entries are an array, `[[pipelines.<name>.steps]]`, which TOML keeps in the order written.
+  Each entry names its `step`, the entries above it that it `depends_on`, and whether it is
+  `required` (by default it is). A step appears at most once in a pipeline.
 - The first entry is the starting entry: it has no `depends_on` and starts the pipeline. Every
   later entry depends on at least one entry above it and never on one below, so the written
   order is always an order the pipeline can run in, and a cycle cannot be written.

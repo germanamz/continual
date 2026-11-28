@@ -15,9 +15,10 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
 
 - `continual` accepts only `--help` and `--version` so far. An unknown flag is a usage error,
   and running it with no arguments prints the help as a usage error (exit code 2).
-- The registry core exposes one value object, `CheckName`, with its error type
-  `CheckNameError`. Its doc comments in `crates/cores/registry/src/check_name.rs` state the
-  parsing rules.
+- The registry core exposes one value object, `CheckName`, the name of a check. It is built
+  on the library crate's `Name`, so `CheckName::parse` and `str::parse` reject a text that
+  breaks the name rule with `NameError`, and a `CheckName` prints as the text it was parsed
+  from ([Library crates](#library-crates)).
 - The engine core exposes the step definitions of its `workspace` module: `Workspace::build`
   turns configuration input into a workspace of valid steps, or reports every problem with
   its location ([Pipeline](pipeline.md#the-engine-core)).
@@ -143,8 +144,9 @@ that says why a text is not a name, at its first offending character. Its messag
 kind of name, so whoever reports one says which kind the text was meant to be: for a step
 written as `Fmt`, `NameError` says `name starts with 'F', not a lowercase letter`, and the
 engine's problem reads `invalid step name "Fmt": name starts with 'F', not a lowercase
-letter`. The engine builds `StepName` on `Name` and re-exports neither `Name` nor
-`NameError`, so each has one path ([open questions](#open-questions)).
+letter`. The engine builds `StepName` on `Name` and the registry builds `CheckName` on it.
+Neither core re-exports `Name` or `NameError`, so each has one path
+([open questions](#open-questions)).
 
 > Planned: [Share data between cores in library crates](../tickets/first-release/1-library-crates/story.md)
 
@@ -172,15 +174,9 @@ The rest of what the cores share arrives in the same crate:
   field on a record or a new variant of an enum is not backwards compatible. Such a change
   arrives as a new item beside the old one, the crates that need it move to it, and the old
   item goes in a planned cleanup, a ticket of its own, once nothing uses it.
-- **Each kind of name stays a type of its own.** The engine's `StepName` is built on `Name`,
-  so the rule and its error have one definition and a step name still cannot stand in for
-  another kind of name.
-
-> Planned: [Build check names on the shared name rule](../tickets/first-release/1-library-crates/build-check-names-on-the-shared-name-rule.md)
-
-- The registry's `CheckName` is built on `Name` as well, in place of the copy of the rule
-  and the `CheckNameError` it holds until then.
-
+- **Each kind of name stays a type of its own.** The engine's `StepName` and the registry's
+  `CheckName` are each built on `Name`, so the rule and its error have one definition, no
+  core holds a copy of it, and a step name still cannot stand in for a check name.
 - **Bridges hand library types on.** A library type crosses a bridge unchanged, as a `String`
   does. A bridge still translates what is each core's own: the inputs and answers of the
   port it implements, error enums, outcomes, a name parsed from text, and settings read from
@@ -346,11 +342,11 @@ configuration.
   `continual_engine::workspace::Location` and `continual_vocabulary::Location`. One type
   under two paths is the cost for which the decision on a library crate's limits rejects
   cores that re-export. `Name` and `NameError` have one path each: the engine's
-  `StepName::parse` and `ProblemKind::InvalidStepName` speak `NameError`, the engine does
-  not re-export it, and its tests name `continual_vocabulary::NameError`. Nothing says yet
-  whether that is the rule for every library type: which path an adapter or a new test
-  writes for the two records, whether their re-export goes once the engine's tests name the
-  library crate, which is a guarded change, or whether a core re-exports `Finding` when it
-  arrives. The tasks that meet it next:
-  [Build check names on the shared name rule](../tickets/first-release/1-library-crates/build-check-names-on-the-shared-name-rule.md)
-  and [Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md).
+  `StepName::parse` and `ProblemKind::InvalidStepName` speak `NameError`, and so does the
+  registry's `CheckName::parse`. Neither core re-exports it, and their tests name
+  `continual_vocabulary::NameError`. Nothing says yet whether that is the rule for every
+  library type: which path an adapter or a new test writes for the two records, whether
+  their re-export goes once the engine's tests name the library crate, which is a guarded
+  change, or whether a core re-exports `Finding` when it arrives. The tasks that meet it
+  next: [Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)
+  and [Run checks through a registry](../tickets/first-release/3-built-in-checks/run-checks-through-a-registry.md).

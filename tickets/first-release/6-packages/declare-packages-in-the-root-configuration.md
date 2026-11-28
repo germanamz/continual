@@ -25,7 +25,7 @@ and the `toml-config` notes in [ports and adapters](../../../docs/pipeline.md#po
 - Every directory a `[workspace] packages` glob matches must hold a `continual.toml` with a
   `name`; a missing file, a missing name and a duplicate name are configuration errors at
   their location.
-- A package name follows `CheckName`'s rules.
+- A package name follows the name rule (`Name`).
 - Each package's own `[steps]` are read with it.
 - Existing: a root configuration without `[workspace]` reads exactly as before.
 

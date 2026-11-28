@@ -37,6 +37,20 @@ the registry's decision in [decisions](../../../docs/built-in-checks.md#decision
   ([Built-in checks: open questions](../../../docs/built-in-checks.md#open-questions)). If
   this task is the one that declares `Finding`, it settles the shape with the contributor
   first.
+- `CheckName` is built on the library crate's `Name`, and `CheckName::parse` rejects with
+  `NameError`, whose message names no kind of name, such as `name is empty`. The engine
+  holds an entry's check name as text (`CheckEntry`), and nothing parses one or reports its
+  error yet, so nothing says "check name" for it, as the engine's
+  `ProblemKind::InvalidStepName` says `invalid step name "Fmt": …` for a step. Whoever
+  first parses an entry's name reports it so: this task if the registry takes the text, or
+  the bridge of [Join the engine to the registry](join-the-engine-to-the-registry.md) if the
+  registry takes a `CheckName`. Whether a text that is no name at all, such as `Comments`,
+  is an invalid check name or a check the registry does not hold is that task's to say, in
+  [Built-in checks: check steps](../../../docs/built-in-checks.md#check-steps).
+- The registry re-exports neither `Name` nor `NameError`, and its tests name
+  `continual_vocabulary::NameError`. Whether a core re-exports the library types it speaks,
+  `Finding` among them, is open in
+  [Workspace: open questions](../../../docs/workspace.md#open-questions).
 
 ## Behaviours to test
 

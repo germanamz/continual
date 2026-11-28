@@ -13,11 +13,11 @@ a log of what a session did.
   with their costs, and a suggestion, and they answer in comment threads on the page.
 - When they ask for the page to follow a change, read the published page, edit that copy and
   publish it to the same link. Its build-order figure quotes each story's tasks and points, so
-  recount them when tickets change. An agent can answer or resolve a comment thread only
-  after the contributor sends it to Claude. The page does not show library crates yet:
-  neither the role, nor the library-crates story, which is story 1 of the epic and moved
-  every later story up by one, nor the two tasks that came with it in the built-in checks
-  story.
+  recount them when tickets change, and its status line and the tables of its library-crates
+  section say what is built. An agent can answer or resolve a comment thread only after the
+  contributor sends it to Claude. That section also lays out the open question on re-exports
+  ([Workspace: open questions](docs/workspace.md#open-questions)) with the ways to settle
+  it: take it off the page when it is settled.
 - An example states its setup before the point it makes, on the page and in the documents.
 - An agent filled in some parts of the design from a short answer, and the contributor has
   not confirmed them one by one: one future for each entry, asynchronous ports down to those

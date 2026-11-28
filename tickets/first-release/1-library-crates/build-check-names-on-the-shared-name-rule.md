@@ -4,7 +4,7 @@ title: Build check names on the shared name rule
 parent: tickets/first-release/1-library-crates/story
 points: 1
 priority: medium
-status: pending
+status: completed
 ---
 
 # Build check names on the shared name rule
