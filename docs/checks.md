@@ -133,13 +133,13 @@ what keeps the role from becoming a way round the boundaries between cores.
   library crate, and a core still depends on no other workspace crate. Tooling may depend on
   one too, as it may on a core. The source scan reads a library crate's sources as it reads
   a core's and rejects the same `std` paths. Its finding names the library crate and offers
-  no port, since a library crate has none to reach the outside world through.
-
-> Planned: [Forbid traits in library crates](../tickets/first-release/1-library-crates/forbid-traits-in-library-crates.md)
-
-- The source scan also reports a `trait` declared in a library crate, so no port can live in
-  one (P7).
-
+  no port, since a library crate has none to reach the outside world through. The scan also
+  reports every `trait` a library crate declares, by name and at the line of its `trait`
+  keyword, one inside an inline module or a function body included, so no port can live in
+  one (P7). A trait the crate implements, such as `Display`, or names in a bound is not one
+  it declares, and a core's traits are never reported, since a core's ports are traits. Like
+  the `std` paths, traits are looked for in every Rust file of the crate, its tests included,
+  and one that only a macro's expansion declares is not seen.
 - **`guard`** reports every change under `crates/libraries/` as a change to a gate file: a
   file added, modified or deleted, whatever it holds. So CI fails until a contributor adds
   the approval label (H8). The guard takes the directory from its own list of gate files and

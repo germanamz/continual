@@ -22,8 +22,16 @@ The `rust` notes in
 
 ## Carried over
 
-- If [Forbid traits in library crates](../1-library-crates/forbid-traits-in-library-crates.md)
-  is merged, each case its `xtask` tests cover gives the same findings here.
+- [Forbid traits in library crates](../1-library-crates/forbid-traits-in-library-crates.md)
+  built the scan this adapter takes over, `declared_traits` in `xtask/src/arch/sources.rs`.
+  Each case its tests in `xtask/tests/arch.rs` cover gives the same findings here: a trait is
+  reported at the line of its `trait` keyword, not of its doc comment or attributes, one
+  inside a function body is reported, and one a file implements or names in a bound is not.
+- That scan does two things its tests do not pin down, so decide each here and test it: a
+  trait nested in another trait's body is not reported apart from the outer one, and a trait
+  alias, which is unstable, is not reported.
+- A trait that only a macro's expansion declares is not seen, as `syn` does not expand
+  macros ([Checks: library crates](../../../docs/checks.md#library-crates)).
 
 ## Behaviours to test
 
