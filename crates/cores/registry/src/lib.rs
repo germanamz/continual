@@ -8,4 +8,4 @@
 
 mod check_name;
 
-pub use check_name::{CheckName, CheckNameError};
+pub use check_name::CheckName;

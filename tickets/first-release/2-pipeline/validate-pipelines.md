@@ -42,7 +42,7 @@ The `workspace` module in [Pipeline: the engine core](../../../docs/pipeline.md#
 
 ## Behaviours to test
 
-- A pipeline name follows `CheckName`'s rules.
+- A pipeline name follows the name rule (`Name`).
 - An entry naming an unknown step is rejected, naming the pipeline and the step.
 - A step listed twice in one pipeline is rejected.
 - A starting entry with `depends_on`, and a later entry without it, are rejected.

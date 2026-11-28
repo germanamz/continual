@@ -160,6 +160,9 @@ dependencies = [
 [[package]]
 name = "continual-registry"
 version = "0.1.0"
+dependencies = [
+ "continual-vocabulary",
+]
 
 [[package]]
 name = "continual-vocabulary"

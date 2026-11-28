@@ -22,6 +22,14 @@ nothing of.
 [Pipeline: ports and adapters](../../../docs/pipeline.md#ports-and-adapters) and the run's inputs
 in [Pipeline: the engine core](../../../docs/pipeline.md#the-engine-core).
 
+## Carried over
+
+- The engine hands an entry's check name on as text, and `CheckName::parse` rejects one
+  with the library crate's `NameError`, whose message names no kind of name. If the bridge
+  is where the text is parsed, what
+  [Run checks through a registry](run-checks-through-a-registry.md) carries over on
+  reporting that error holds here.
+
 ## Behaviours to test
 
 - `CheckRunner` is documented per P5, and the fake passes its contract suite.
