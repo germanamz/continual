@@ -30,6 +30,12 @@ decision "A layer can forbid interfaces" in
 - An agent chose the key's name and shape, `interfaces = false`, from the contributor's
   answer that the check needs a new key for library crates
   ([MEMORY.md](../../../MEMORY.md)). Confirm it before building the rule.
+- `cargo xtask arch` looks for traits in every Rust file under a library crate's directory,
+  its `tests/` files and test modules included, as it looks for the forbidden `std` paths
+  ([Checks: library crates](../../../docs/checks.md#library-crates)). A unit's source files
+  are likewise every one under its directory
+  ([Load units from the source tree](load-units-from-the-source-tree.md)), so an interface
+  that only a layer's tests use is a finding here too.
 
 ## Behaviours to test
 

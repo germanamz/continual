@@ -4,7 +4,7 @@ title: Forbid traits in library crates
 parent: tickets/first-release/1-library-crates/story
 points: 1
 priority: medium
-status: pending
+status: completed
 ---
 
 # Forbid traits in library crates

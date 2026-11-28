@@ -1097,3 +1097,127 @@ fn a_manifests_finding_is_printed_with_forward_slashes_on_every_platform() {
         "{found:?}"
     );
 }
+
+/// What the library crate scan prints for a file named `library.rs` holding `source`.
+fn library_findings(source: &str) -> Vec<String> {
+    check_library_source(Path::new("library.rs"), source)
+        .expect("valid Rust")
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+#[test]
+fn a_trait_declared_in_a_library_crate_is_reported_at_its_line() {
+    let source = "pub struct Name;\n\n/// Reads a name.\npub trait NameReader {\n    fn read(&self) -> Name;\n}\n";
+    assert_eq!(
+        library_findings(source),
+        [
+            "library.rs:4: library crate must not declare trait `NameReader`: a port belongs in the core that needs it"
+        ]
+    );
+}
+
+#[test]
+fn a_trait_inside_an_inline_module_of_a_library_crate_is_reported() {
+    let source = "pub mod ports {\n    pub trait Clock {}\n\n    mod inner {\n        pub(crate) unsafe trait Marker {}\n    }\n}\n";
+    assert_eq!(
+        library_findings(source),
+        [
+            "library.rs:2: library crate must not declare trait `Clock`: a port belongs in the core that needs it",
+            "library.rs:5: library crate must not declare trait `Marker`: a port belongs in the core that needs it",
+        ]
+    );
+}
+
+#[test]
+fn a_trait_inside_a_function_body_of_a_library_crate_is_reported() {
+    let source = "pub fn name() -> u8 {\n    trait Local {}\n    0\n}\n";
+    assert_eq!(
+        library_findings(source),
+        [
+            "library.rs:2: library crate must not declare trait `Local`: a port belongs in the core that needs it"
+        ]
+    );
+}
+
+#[test]
+fn a_trait_a_library_crate_implements_or_names_is_not_reported() {
+    let source = "use std::fmt;\n\n#[derive(Debug, Clone)]\npub struct Name(String);\n\nimpl fmt::Display for Name {\n    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {\n        formatter.write_str(&self.0)\n    }\n}\n\npub fn show(value: &dyn fmt::Display, other: impl fmt::Debug) -> String {\n    format!(\"{value}{other:?}\")\n}\n";
+    assert_eq!(library_findings(source), Vec::<String>::new());
+}
+
+#[test]
+fn a_library_crates_forbidden_modules_and_traits_are_both_reported() {
+    let source =
+        "use std::fs;\n\npub trait Reader {\n    fn read(&self) -> std::io::Result<()>;\n}\n";
+    let mut found = library_findings(source);
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            "library.rs:1: library crate must not use `std::fs`: it holds data and reaches nothing outside itself",
+            "library.rs:3: library crate must not declare trait `Reader`: a port belongs in the core that needs it",
+            "library.rs:4: library crate must not use `std::io`: it holds data and reaches nothing outside itself",
+        ]
+    );
+}
+
+#[test]
+fn a_trait_declared_in_a_core_is_not_reported() {
+    let source = "/// Runs a tool.\npub trait ToolRunner {\n    fn run(&self);\n}\n";
+    assert_eq!(source_lines(source), Vec::<usize>::new());
+}
+
+#[test]
+fn the_workspace_check_reports_a_trait_in_a_library_crate_and_none_in_a_core() {
+    let dir = workspace(
+        &[
+            ("cores/core", "pub trait ToolRunner {}\n"),
+            (
+                "libraries/vocabulary",
+                "pub struct Name;\n\npub trait NameReader {}\n",
+            ),
+            (
+                "libraries/records",
+                "pub struct Record;\n\nimpl Default for Record {\n    fn default() -> Self {\n        Self\n    }\n}\n",
+            ),
+        ],
+        &arch_toml_with_libraries(&["core"], &["vocabulary", "records"], &[]),
+    );
+    let found: Vec<String> = check_workspace(dir.path())
+        .expect("check runs")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "libraries/vocabulary/src/lib.rs:3: library crate must not declare trait `NameReader`: a port belongs in the core that needs it"
+        ]
+    );
+}
+
+#[test]
+fn the_workspace_check_reports_a_trait_in_a_library_crates_test_file() {
+    let dir = workspace(
+        &[
+            ("cores/core", "pub fn f() {}\n"),
+            ("libraries/vocabulary", "pub struct Name;\n"),
+        ],
+        &arch_toml_with_libraries(&["core"], &["vocabulary"], &[]),
+    );
+    let test_file = "trait Fixture {}\n\n#[test]\nfn a_name_is_built() {}\n";
+    write_file(dir.path(), "libraries/vocabulary/tests/names.rs", test_file);
+    let found: Vec<String> = check_workspace(dir.path())
+        .expect("check runs")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "libraries/vocabulary/tests/names.rs:1: library crate must not declare trait `Fixture`: a port belongs in the core that needs it"
+        ]
+    );
+}
