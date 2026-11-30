@@ -24,6 +24,13 @@ each bridge, without opening a way round the boundaries between cores
   [decisions](../../../docs/checks.md#decisions).
 - Rules H4 and H6 to H8 in [CONVENTIONS.md](../../../CONVENTIONS.md#cores-h).
 
+## Carried over
+
+- Every child ticket is completed, and this story's planned marker stays in
+  [Workspace: library crates](../../../docs/workspace.md#library-crates). It marks `Finding`
+  and the located values, which arrive with tasks of other stories. Nothing says whether the
+  story closes once the marker names those tasks, or stays open until they are built.
+
 ## Behaviours to test
 
 Each child ticket lists the behaviours it adds. List the children with the query in

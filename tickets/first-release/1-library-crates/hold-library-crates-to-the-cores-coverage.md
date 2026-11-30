@@ -4,7 +4,7 @@ title: Hold library crates to the cores' coverage
 parent: tickets/first-release/1-library-crates/story
 points: 1
 priority: medium
-status: pending
+status: completed
 ---
 
 # Hold library crates to the cores' coverage

@@ -157,7 +157,7 @@ Crates by role:
 | H4 | Cores share only library crates (H6). Each core declares every other type its ports speak, and a bridge maps one core's types to the other's. A rule stays in the core that owns it (Q16): another core asks for its result through a port and never copies it. | A | `cargo xtask arch` (a core depends on no workspace crate but library crates); review |
 | H5 | A unit becomes a core of its own when it has rules of its own and a narrow conversation with the rest. Parts that share one model stay in one core as feature modules (W8), as the engine's workspace, pipeline and events do. Say which in the PR. | J | review |
 | H6 | A library crate holds data that two or more cores mean the same way, in the code or in the design documents: plain data records, and value objects whose invariant is about the value alone (Q13). It holds nothing that only one core owns, whether a rule, an error or a concept, and it declares no trait and holds no use case, so ports stay in the cores (P7). It is neither a port nor an adapter: to a crate that uses it, it is a dependency, as the standard library is. | A | `cargo xtask arch` (the source scan reports a trait declared in a library crate); review |
-| H7 | A library crate keeps a core's limits: no technology dependency and no I/O, clock, environment, process or randomness (B1, B6, X1), no `serde` (M4), an allow-list of its own in `arch.toml`, a `clippy.toml` of its own and a core's coverage minimum. It depends on no workspace crate, another library crate included. Cores, adapters and composition roots may depend on it. | A | `cargo xtask arch` (a library crate's allow-list, its dependencies and the source scan); review; `cargo xtask coverage` once it knows library crates ([Checks](docs/checks.md#library-crates)) |
+| H7 | A library crate keeps a core's limits: no technology dependency and no I/O, clock, environment, process or randomness (B1, B6, X1), no `serde` (M4), an allow-list of its own in `arch.toml`, a `clippy.toml` of its own and a core's coverage minimum. It depends on no workspace crate, another library crate included. Cores, adapters and composition roots may depend on it. | A | `cargo xtask arch` (a library crate's allow-list, its dependencies and the source scan); review; `cargo xtask coverage` (each library crate's lines, [Checks](docs/checks.md#library-crates)) |
 | H8 | Every change to a library crate is a guarded change (R2), and it is backwards compatible: it adds, and never removes, renames or alters what a crate already uses. A change that cannot be, such as a new field on a record, a new variant of an enum or a tighter invariant, arrives as a new item beside the old one. The old one goes in a planned cleanup, a ticket of its own (K7), once nothing uses it. | A | `cargo xtask guard` (every change under `crates/libraries/`); review |
 
 ### Ports (P)
@@ -275,9 +275,9 @@ Crates by role:
 | T13 | Refactor only on green, separately from behaviour changes. | A | review |
 
 Coverage minimums (`cargo xtask coverage`): workspace lines 90%, workspace functions 90%,
-each core's lines 95%. Only `xtask/src/runner.rs`, which launches external tools and makes no
-decisions, is excluded. Mutation testing (`cargo xtask mutants`) must report no missed
-mutants in the diff.
+each core's lines and each library crate's lines 95%. Only `xtask/src/runner.rs`, which
+launches external tools and makes no decisions, is excluded. Mutation testing
+(`cargo xtask mutants`) must report no missed mutants in the diff.
 
 ### Cross-cutting concerns (X)
 

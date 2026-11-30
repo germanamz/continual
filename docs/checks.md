@@ -31,8 +31,8 @@ This document describes how the checks work and why they are built this way.
 - **No gate passes vacuously.** Each check has fixture tests that show it failing on a
   violation and passing on clean input. A check also fails when what it checks is missing: the
   arch check when a configured crate is absent or when the cores directory or the libraries
-  directory holds no crate, the coverage check when the report has no data for the workspace
-  or for one of its cores.
+  directory holds no crate, the coverage check when the report has no data for the workspace,
+  for one of its cores or for one of its library crates.
 - **One implementation per check.** Claude Code hooks, lefthook and GitHub Actions all call
   the same `cargo xtask` commands. Each check is a pure function over source text or data.
   Launching external tools is thin glue in `xtask/src/runner.rs`, the only code excluded from
@@ -101,9 +101,11 @@ This document describes how the checks work and why they are built this way.
   table that becomes anything but `workspace = true`, and every new `#[expect]` attribute.
   Adding a test is never reported. A source file it cannot parse is reported, not skipped.
 - **`coverage`** runs `cargo llvm-cov nextest`, writes `target/coverage-summary.json` and
-  requires workspace lines and functions at 90% or more and the lines of each core at 95% or
-  more. The cores are the ones the arch check finds, from `arch.toml` and `cargo metadata`, so
-  a core with no data in the report is a violation, and each message names its core's crate.
+  requires workspace lines and functions at 90% or more and the lines of each core and of
+  each [library crate](#library-crates) at 95% or more. The cores and the library crates are
+  the ones the arch check finds, from `arch.toml` and `cargo metadata`, so one with no data
+  in the report is a violation, and each message names its crate. A workspace without a core
+  is a violation, and one without a library crate is not.
 - **`mutants`** runs `cargo mutants --in-diff` on the changes since the merge base, untracked
   files included, with the settings in `.cargo/mutants.toml`: nextest as the test tool, a copy
   of `.git` in each scratch tree (the arch check lists files through git), and `runner.rs`
@@ -144,12 +146,12 @@ what keeps the role from becoming a way round the boundaries between cores.
   file added, modified or deleted, whatever it holds. So CI fails until a contributor adds
   the approval label (H8). The guard takes the directory from its own list of gate files and
   not from `arch.toml`.
-
-> Planned: [Hold library crates to the cores' coverage](../tickets/first-release/1-library-crates/hold-library-crates-to-the-cores-coverage.md)
-
 - **`coverage`** requires the lines of each library crate at 95% or more, as it does each
   core's, and takes the library crates from `arch.toml` and `cargo metadata` as it takes the
-  cores.
+  cores. A library crate below the minimum is a violation that names its crate, and so is
+  one with no data in the report. A workspace whose `arch.toml` has no `[libraries]` table
+  has no library crate to hold, which is no violation, and one with library crates and no
+  core still fails.
 
 Each library crate carries a `clippy.toml` like a core's, held by review as a core's is. It
 disallows what a core's does, and its reasons offer no port, as the source scan's finding
@@ -269,10 +271,11 @@ Continual is built.
   library crate is put before a contributor, like a change to the check configuration.
   Rejected: the ordinary review of a pull request, where a change to a library crate looks
   like any other.
-- **Coverage takes the cores from `arch.toml` and `cargo metadata`**, as the arch check does,
-  so a core that has no data in the report fails. Rejected: reading the cores from the
-  report's paths, which cannot see a core the report leaves out and writes the cores
-  directory a second time, inside `xtask`.
+- **Coverage takes the cores and the library crates from `arch.toml` and `cargo metadata`**,
+  as the arch check does, so a core or a library crate that has no data in the report fails.
+  Rejected: reading them from the report's paths, which cannot see a crate the report leaves
+  out and writes the cores directory and the libraries directory a second time, inside
+  `xtask`.
 - **Coverage minimums are Continual's own**, since the research sets none. `runner.rs` is the only
   exclusion, because every decision it runs is tested elsewhere.
 - **Windows is in the test matrix** because Continual reads repositories on every platform,

@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use xtask::coverage::{Core, THRESHOLDS, Thresholds, evaluate};
+use xtask::coverage::{Library, evaluate_with_libraries};
 
 const CORE: &str = "crates/continual-core/";
 
@@ -219,4 +220,131 @@ fn a_workspace_without_cores_is_a_violation() {
     let found = violations_of(&[], &[("xtask/src/a.rs", 100, 100, 5, 5)]);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].contains("no core"), "{found:?}");
+}
+
+fn two_libraries() -> Vec<Library> {
+    vec![
+        Library::new(
+            "continual-vocabulary",
+            Path::new("crates/libraries/vocabulary"),
+        ),
+        Library::new("continual-records", Path::new("crates/libraries/records")),
+    ]
+}
+
+fn violations_with_libraries(
+    cores: &[Core],
+    libraries: &[Library],
+    files: &[FileFigures],
+) -> Vec<String> {
+    evaluate_with_libraries(&report(files), cores, libraries, &THRESHOLDS).expect("valid report")
+}
+
+#[test]
+fn each_library_crate_is_held_to_the_core_threshold() {
+    let vocabulary_low = [
+        ("crates/cores/engine/src/lib.rs", 1000, 1000, 5, 5),
+        ("crates/cores/registry/src/lib.rs", 1000, 1000, 5, 5),
+        ("crates/libraries/vocabulary/src/lib.rs", 1000, 949, 5, 5),
+        ("crates/libraries/records/src/lib.rs", 1000, 950, 5, 5),
+        ("xtask/src/a.rs", 1000, 1000, 5, 5),
+    ];
+    assert_eq!(
+        violations_with_libraries(&two_cores(), &two_libraries(), &vocabulary_low),
+        ["continual-vocabulary line coverage 94.9% is below 95%"]
+    );
+    let records_low = [
+        ("crates/cores/engine/src/lib.rs", 1000, 1000, 5, 5),
+        ("crates/cores/registry/src/lib.rs", 1000, 1000, 5, 5),
+        ("crates/libraries/vocabulary/src/lib.rs", 1000, 950, 5, 5),
+        ("crates/libraries/records/src/lib.rs", 1000, 949, 5, 5),
+        ("xtask/src/a.rs", 1000, 1000, 5, 5),
+    ];
+    assert_eq!(
+        violations_with_libraries(&two_cores(), &two_libraries(), &records_low),
+        ["continual-records line coverage 94.9% is below 95%"]
+    );
+}
+
+#[test]
+fn a_core_and_a_library_crate_below_the_core_threshold_are_each_named() {
+    let files = [
+        ("crates/cores/engine/src/lib.rs", 1000, 949, 5, 5),
+        ("crates/cores/registry/src/lib.rs", 1000, 1000, 5, 5),
+        ("crates/libraries/vocabulary/src/lib.rs", 1000, 949, 5, 5),
+        ("crates/libraries/records/src/lib.rs", 1000, 1000, 5, 5),
+        ("xtask/src/a.rs", 1000, 1000, 5, 5),
+    ];
+    assert_eq!(
+        violations_with_libraries(&two_cores(), &two_libraries(), &files),
+        [
+            "continual-engine line coverage 94.9% is below 95%",
+            "continual-vocabulary line coverage 94.9% is below 95%",
+        ]
+    );
+}
+
+#[test]
+fn a_library_crate_missing_from_the_report_is_a_violation() {
+    let files = [
+        ("crates/cores/engine/src/lib.rs", 100, 100, 5, 5),
+        ("crates/cores/registry/src/lib.rs", 100, 100, 5, 5),
+        ("crates/libraries/records/src/lib.rs", 100, 100, 5, 5),
+        ("xtask/src/a.rs", 100, 100, 5, 5),
+    ];
+    assert_eq!(
+        violations_with_libraries(&two_cores(), &two_libraries(), &files),
+        ["no coverage data for crates/libraries/vocabulary/"]
+    );
+}
+
+#[test]
+fn a_library_crates_figure_leaves_out_a_directory_that_only_starts_with_its_name() {
+    let records = [Library::new(
+        "continual-records",
+        Path::new("crates/libraries/records"),
+    )];
+    let files = [
+        ("crates/cores/engine/src/lib.rs", 20, 20, 5, 5),
+        ("crates/cores/registry/src/lib.rs", 20, 20, 5, 5),
+        ("crates/libraries/records/src/lib.rs", 20, 20, 5, 5),
+        ("crates/libraries/records-old/src/lib.rs", 20, 17, 5, 5),
+        ("xtask/src/a.rs", 200, 200, 5, 5),
+    ];
+    assert_eq!(
+        violations_with_libraries(&two_cores(), &records, &files),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_workspace_without_library_crates_is_judged_as_one_with_cores_alone() {
+    let files = [
+        ("crates/cores/engine/src/lib.rs", 1000, 949, 5, 5),
+        ("crates/cores/registry/src/lib.rs", 1000, 1000, 5, 5),
+        ("xtask/src/a.rs", 1000, 700, 10, 7),
+    ];
+    let found = violations_with_libraries(&two_cores(), &[], &files);
+    assert_eq!(
+        found,
+        [
+            "workspace line coverage 88.3% is below 90%",
+            "workspace function coverage 85.0% is below 90%",
+            "continual-engine line coverage 94.9% is below 95%",
+        ]
+    );
+    assert_eq!(found, violations_of(&two_cores(), &files));
+}
+
+#[test]
+fn a_workspace_with_library_crates_and_no_core_is_a_violation() {
+    let files = [
+        ("crates/libraries/vocabulary/src/lib.rs", 100, 100, 5, 5),
+        ("crates/libraries/records/src/lib.rs", 100, 100, 5, 5),
+        ("xtask/src/a.rs", 100, 100, 5, 5),
+    ];
+    assert_eq!(
+        violations_with_libraries(&[], &two_libraries(), &files),
+        ["the workspace has no core to hold to the core threshold"]
+    );
 }

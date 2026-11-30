@@ -6,10 +6,7 @@ use serde::Deserialize;
 
 /// A core crate, whose lines are held to [`Thresholds::core_lines`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Core {
-    name: String,
-    directory: String,
-}
+pub struct Core(HeldCrate);
 
 impl Core {
     /// The core whose package is `name` and whose crate sits in `directory`, relative
@@ -17,6 +14,34 @@ impl Core {
     /// `/`, so it never matches a sibling whose name only starts the same way.
     #[must_use]
     pub fn new(name: &str, directory: &Path) -> Self {
+        Self(HeldCrate::new(name, directory))
+    }
+}
+
+/// A library crate, whose lines are held to [`Thresholds::core_lines`] as a core's are,
+/// since every core builds on what it holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Library(HeldCrate);
+
+impl Library {
+    /// The library crate whose package is `name` and whose crate sits in `directory`,
+    /// relative to the workspace root. The directory is kept as [`Core::new`] keeps a
+    /// core's.
+    #[must_use]
+    pub fn new(name: &str, directory: &Path) -> Self {
+        Self(HeldCrate::new(name, directory))
+    }
+}
+
+/// A crate with a line figure of its own: a core or a library crate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct HeldCrate {
+    name: String,
+    directory: String,
+}
+
+impl HeldCrate {
+    fn new(name: &str, directory: &Path) -> Self {
         let parts: Vec<_> = directory
             .components()
             .map(|part| part.as_os_str().to_string_lossy())
@@ -35,7 +60,7 @@ pub struct Thresholds {
     pub workspace_lines: f64,
     /// Functions covered across the workspace.
     pub workspace_functions: f64,
-    /// Lines covered in each core crate.
+    /// Lines covered in each core and in each library crate.
     pub core_lines: f64,
 }
 
@@ -85,10 +110,8 @@ impl Counts {
     }
 }
 
-/// Checks a `cargo llvm-cov --json --summary-only` report against `thresholds` and
-/// returns one message per threshold missed. Each core in `cores` has a figure of its
-/// own, the sum of the files whose path contains its directory. A core without such
-/// files is itself a violation, and so is a workspace without cores.
+/// Checks the report of a workspace that has no library crate, as
+/// [`evaluate_with_libraries`] checks any report.
 ///
 /// # Errors
 ///
@@ -98,6 +121,25 @@ pub fn evaluate(
     cores: &[Core],
     thresholds: &Thresholds,
 ) -> Result<Vec<String>, serde_json::Error> {
+    evaluate_with_libraries(report_json, cores, &[], thresholds)
+}
+
+/// Checks a `cargo llvm-cov --json --summary-only` report against `thresholds` and
+/// returns one message per threshold missed. Each core in `cores` and each library
+/// crate in `libraries` has a figure of its own, the sum of the files whose path
+/// contains its directory, and each message about one names its crate. A core or a
+/// library crate without such files is itself a violation, and so is a workspace
+/// without cores. A workspace may have no library crate.
+///
+/// # Errors
+///
+/// Fails when the report is not llvm-cov JSON.
+pub fn evaluate_with_libraries(
+    report_json: &str,
+    cores: &[Core],
+    libraries: &[Library],
+    thresholds: &Thresholds,
+) -> Result<Vec<String>, serde_json::Error> {
     let report: Report = serde_json::from_str(report_json)?;
     if report.data.is_empty() {
         return Ok(vec!["coverage report holds no data".to_owned()]);
@@ -105,14 +147,19 @@ pub fn evaluate(
     let no_core = cores
         .is_empty()
         .then(|| "the workspace has no core to hold to the core threshold".to_owned());
+    let held: Vec<&HeldCrate> = cores
+        .iter()
+        .map(|core| &core.0)
+        .chain(libraries.iter().map(|library| &library.0))
+        .collect();
     let missed = report
         .data
         .iter()
-        .flat_map(|export| export_violations(export, cores, thresholds));
+        .flat_map(|export| export_violations(export, &held, thresholds));
     Ok(no_core.into_iter().chain(missed).collect())
 }
 
-fn export_violations(export: &Export, cores: &[Core], thresholds: &Thresholds) -> Vec<String> {
+fn export_violations(export: &Export, held: &[&HeldCrate], thresholds: &Thresholds) -> Vec<String> {
     let mut violations = Vec::new();
     let totals = &export.totals;
     let functions = thresholds.workspace_functions;
@@ -128,22 +175,22 @@ fn export_violations(export: &Export, cores: &[Core], thresholds: &Thresholds) -
         totals.functions,
         functions,
     );
-    for core in cores {
-        let lines = core_lines(&export.files, core);
+    for held in held {
+        let lines = held_lines(&export.files, held);
         if lines.count == 0 {
-            violations.push(format!("no coverage data for {}", core.directory));
+            violations.push(format!("no coverage data for {}", held.directory));
         } else {
-            let what = format!("{} line coverage", core.name);
+            let what = format!("{} line coverage", held.name);
             below(&mut violations, &what, lines, thresholds.core_lines);
         }
     }
     violations
 }
 
-fn core_lines(files: &[FileReport], core: &Core) -> Counts {
+fn held_lines(files: &[FileReport], held: &HeldCrate) -> Counts {
     files
         .iter()
-        .filter(|file| file.filename.contains(&core.directory))
+        .filter(|file| file.filename.contains(&held.directory))
         .fold(Counts::default(), |sum, file| Counts {
             count: sum.count + file.summary.lines.count,
             covered: sum.covered + file.summary.lines.covered,

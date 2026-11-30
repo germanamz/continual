@@ -19,6 +19,17 @@ has one implementation.
 
 [Checks: self-hosting](../../../docs/checks.md#self-hosting).
 
+## Carried over
+
+- `cargo xtask coverage` stays in `xtask`, and it takes the cores and the library crates from
+  the arch check's module, `xtask::arch::cores` and `xtask::arch::libraries`, which read
+  `arch.toml` and `cargo metadata`. Removing the arch check must leave coverage a source for
+  both lists.
+- `xtask::coverage` has two entry points. The check calls `evaluate_with_libraries`, and
+  `evaluate` is its form for a workspace with no library crate, which only the tests written
+  before library crates call. Making them one function changes those tests' helpers, a guarded
+  change.
+
 ## Behaviours to test
 
 - Each removed check has a built-in check that covers its cases, and its tests moved there.
