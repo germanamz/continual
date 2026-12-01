@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
+use xtask::arch::libraries;
 use xtask::arch::sources::check_library_source;
 use xtask::arch::sources::check_source;
 use xtask::arch::{
@@ -1220,4 +1221,55 @@ fn the_workspace_check_reports_a_trait_in_a_library_crates_test_file() {
             "libraries/vocabulary/tests/names.rs:1: library crate must not declare trait `Fixture`: a port belongs in the core that needs it"
         ]
     );
+}
+
+#[test]
+fn the_library_crates_of_a_workspace_are_the_crates_under_its_libraries_directory() {
+    let dir = workspace(
+        &[
+            ("cores/core", "pub fn f() {}\n"),
+            ("libraries/vocabulary", "pub fn f() {}\n"),
+            ("libraries/records", "pub fn f() {}\n"),
+            ("tool", "pub fn f() {}\n"),
+        ],
+        &arch_toml_with_libraries(&["core"], &["vocabulary", "records"], &["tool"]),
+    );
+    let mut found: Vec<(String, PathBuf)> = libraries(dir.path())
+        .expect("library crates load")
+        .into_iter()
+        .map(|library| (library.name, library.manifest_dir))
+        .collect();
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            ("records".to_owned(), PathBuf::from("libraries/records")),
+            (
+                "vocabulary".to_owned(),
+                PathBuf::from("libraries/vocabulary")
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_workspace_without_a_libraries_table_has_no_library_crate() {
+    let dir = workspace(
+        &[
+            ("cores/core", "pub fn f() {}\n"),
+            ("libraries/vocabulary", "pub fn f() {}\n"),
+        ],
+        &arch_toml(&["core"], &[]),
+    );
+    assert_eq!(
+        libraries(dir.path()).expect("library crates load"),
+        Vec::new()
+    );
+}
+
+#[test]
+fn the_library_crates_cannot_be_listed_without_arch_toml() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let error = libraries(dir.path()).expect_err("no arch.toml");
+    assert!(error.to_string().contains("arch.toml"), "{error}");
 }

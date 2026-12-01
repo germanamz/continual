@@ -4,7 +4,7 @@ title: Share data between cores in library crates
 order: 1
 parent: tickets/first-release/epic
 priority: high
-status: pending
+status: completed
 ---
 
 # Share data between cores in library crates

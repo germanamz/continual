@@ -200,8 +200,29 @@ pub fn check_workspace(root: &Path) -> Result<Vec<Finding>, ArchError> {
 ///
 /// Fails when `arch.toml` or `cargo metadata` cannot be read.
 pub fn cores(root: &Path) -> Result<Vec<PackageNode>, ArchError> {
+    crates_with_role(root, Role::Core)
+}
+
+/// Lists the library crates of the workspace at `root`: every member under the
+/// libraries directory that `arch.toml` names. A workspace whose `arch.toml` has no
+/// `[libraries]` table has none.
+///
+/// # Errors
+///
+/// Fails when `arch.toml` or `cargo metadata` cannot be read.
+pub fn libraries(root: &Path) -> Result<Vec<PackageNode>, ArchError> {
+    crates_with_role(root, Role::Library)
+}
+
+fn crates_with_role(root: &Path, role: Role) -> Result<Vec<PackageNode>, ArchError> {
     let (config, graph) = load(root)?;
-    Ok(core_packages(&config, &graph).cloned().collect())
+    let has_the_role = |package: &&PackageNode| role_of(&config, package) == Some(role);
+    Ok(graph
+        .packages
+        .iter()
+        .filter(has_the_role)
+        .cloned()
+        .collect())
 }
 
 fn load(root: &Path) -> Result<(ArchConfig, WorkspaceGraph), ArchError> {
@@ -210,16 +231,6 @@ fn load(root: &Path) -> Result<(ArchConfig, WorkspaceGraph), ArchError> {
     let config =
         ArchConfig::parse(&text).map_err(|error| ArchError(format!("arch.toml: {error}")))?;
     Ok((config, load_graph(root)?))
-}
-
-fn core_packages<'a>(
-    config: &'a ArchConfig,
-    graph: &'a WorkspaceGraph,
-) -> impl Iterator<Item = &'a PackageNode> {
-    graph
-        .packages
-        .iter()
-        .filter(|package| is_core(config, package))
 }
 
 fn is_core(config: &ArchConfig, package: &PackageNode) -> bool {

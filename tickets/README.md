@@ -117,6 +117,12 @@ A ticket can move from `pending` to `active`, from `active` to `completed` or ba
 when it writes the file, so change the status through Tusk rather than by hand. Dropped work is
 deleted, along with its planned markers in the design documents.
 
+A story is completed when all its tasks are completed, and an epic when all its stories are.
+The pull request that completes the last one sets its parent to `completed` too. A parent
+that is still `pending` goes to `active` first, since Tusk refuses the move from `pending` to
+`completed`. A planned marker that still names the parent marks what another ticket will
+build, so it names that ticket instead.
+
 ## With Tusk
 
 | To | MCP tool | CLI |

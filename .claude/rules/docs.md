@@ -27,7 +27,9 @@ in `docs/README.md`, and the ticket template and Tusk calls in `tickets/README.m
 - A ticket has a goal, links to the design sections, what earlier tasks carried over to it,
   the behaviours to test and done criteria. It never restates the design (K6).
 - Move the status through Tusk (`tusk_node_modify`): `active` when work starts, `completed` in
-  the PR that finishes it. Delete dropped tickets with their markers (K7).
+  the PR that finishes it. The PR that completes a story's last task completes the story too,
+  and the one that completes an epic's last story completes the epic. Delete dropped tickets
+  with their markers (K7).
 - Link to a fact's home instead of repeating it: `VISION.md`, `CONVENTIONS.md`, `docs/`, doc
   comments, `tickets/` (K8).
 - What a later session needs and no home holds goes in `MEMORY.md`, kept short and rewritten

@@ -148,7 +148,9 @@ letter`. The engine builds `StepName` on `Name` and the registry builds `CheckNa
 Neither core re-exports `Name` or `NameError`, so each has one path
 ([open questions](#open-questions)).
 
-> Planned: [Share data between cores in library crates](../tickets/first-release/1-library-crates/story.md)
+> Planned: [Run the built-in checks in Continual](../tickets/first-release/3-built-in-checks/story.md)
+
+> Planned: [Hold the review gate in the Claude Code mod](../tickets/first-release/5-claude-code-mod/story.md)
 
 The rest of what the cores share arrives in the same crate:
 

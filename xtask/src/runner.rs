@@ -58,14 +58,12 @@ pub fn ci() -> ExitCode {
 }
 
 /// `cargo xtask coverage`: run the tests under coverage and check the thresholds,
-/// the core one for each core that `arch.toml` and `cargo metadata` name.
+/// the core one for each core and each library crate that `arch.toml` and
+/// `cargo metadata` name.
 #[must_use]
 pub fn coverage() -> ExitCode {
-    let cores: Vec<coverage::Core> = match arch::cores(Path::new(".")) {
-        Ok(cores) => cores
-            .iter()
-            .map(|core| coverage::Core::new(&core.name, &core.manifest_dir))
-            .collect(),
+    let (cores, libraries) = match held_crates(Path::new(".")) {
+        Ok(held) => held,
         Err(error) => {
             eprintln!("coverage: {error}");
             return ExitCode::from(2);
@@ -76,7 +74,7 @@ pub fn coverage() -> ExitCode {
         return ExitCode::from(1);
     }
     match std::fs::read_to_string(pipeline::COVERAGE_REPORT) {
-        Ok(report) => judge_coverage(&report, &cores),
+        Ok(report) => judge_coverage(&report, &cores, &libraries),
         Err(error) => {
             eprintln!(
                 "coverage: cannot read {}: {error}",
@@ -87,8 +85,29 @@ pub fn coverage() -> ExitCode {
     }
 }
 
-fn judge_coverage(report: &str, cores: &[coverage::Core]) -> ExitCode {
-    match coverage::evaluate(report, cores, &coverage::THRESHOLDS) {
+/// The cores and the library crates of the workspace at `root`, as the coverage
+/// check takes them.
+fn held_crates(
+    root: &Path,
+) -> Result<(Vec<coverage::Core>, Vec<coverage::Library>), arch::ArchError> {
+    let cores = arch::cores(root)?
+        .iter()
+        .map(|core| coverage::Core::new(&core.name, &core.manifest_dir))
+        .collect();
+    let libraries = arch::libraries(root)?
+        .iter()
+        .map(|library| coverage::Library::new(&library.name, &library.manifest_dir))
+        .collect();
+    Ok((cores, libraries))
+}
+
+fn judge_coverage(
+    report: &str,
+    cores: &[coverage::Core],
+    libraries: &[coverage::Library],
+) -> ExitCode {
+    let judged = coverage::evaluate_with_libraries(report, cores, libraries, &coverage::THRESHOLDS);
+    match judged {
         Ok(violations) if violations.is_empty() => {
             println!("coverage: thresholds met");
             ExitCode::SUCCESS
