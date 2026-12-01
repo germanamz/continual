@@ -5,6 +5,7 @@ mod drive;
 mod entry;
 mod outcome;
 mod plan;
+mod skip;
 mod standing;
 mod tool_runner;
 mod verdict;
@@ -13,12 +14,14 @@ pub use drive::{DriveError, RunDriver, RunRequest};
 pub use entry::RunEntry;
 pub use outcome::Outcome;
 pub use plan::PlanError;
+pub use skip::{Failure, Skip, SkippedBy, SkippingEntry, SkippingPipeline};
 pub use tool_runner::{Invocation, OutputLine, OutputStream, RunningTool, ToolRunner};
 pub use verdict::{Verdict, VerdictKind};
 
 use crate::workspace::Workspace;
 
 use plan::pipelines_of_run;
+use skip::skips;
 use standing::{PlannedEntry, PlannedPipeline, Standing, standings};
 
 /// One run: the pipelines asked for and the pipelines they depend on, with how far
@@ -51,7 +54,7 @@ pub struct Run {
     /// The run's pipelines in the run's order.
     pipelines: Vec<PlannedPipeline>,
     /// The entries that have failed, in the order they failed, each with how it ended.
-    failed: Vec<(RunEntry, Outcome)>,
+    failed: Vec<Failure>,
     /// Whether the run was asked to stop before it had ended.
     is_stopped: bool,
 }
@@ -112,7 +115,8 @@ impl Run {
         };
         running.end(outcome);
         if outcome.has_failed() {
-            self.failed.push((entry.clone(), outcome));
+            let entry = entry.clone();
+            self.failed.push(Failure { entry, outcome });
         }
     }
 
@@ -140,10 +144,11 @@ impl Run {
         let skipped = entries.filter(|(_, standing)| *standing == Standing::Skipped);
         let skipped = skipped.map(|(planned, _)| planned.entry().clone());
         let skipped = skipped.collect();
+        let skips = skips(&self.pipelines, &self.failed);
         Some(if self.is_stopped {
-            Verdict::interrupted(&self.failed, skipped)
+            Verdict::interrupted(&self.failed, skipped, skips)
         } else {
-            Verdict::new(&self.failed, skipped)
+            Verdict::new(&self.failed, skipped, skips)
         })
     }
 

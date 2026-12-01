@@ -24,10 +24,22 @@ and [output and exit codes](../../../docs/pipeline.md#output-and-exit-codes).
 
 - A skipped entry is reported when the run ends, with every failure behind it, each with
   its reason and the whole path to it
-  ([output and exit codes](../../../docs/pipeline.md#output-and-exit-codes)). The run's
-  `Verdict` gives the failures and the paths once
-  [Name the failures behind each skipped entry](name-the-failures-behind-each-skipped-entry.md)
-  is built, and this task gives them to `Report` with the reasons.
+  ([output and exit codes](../../../docs/pipeline.md#output-and-exit-codes)).
+  `Verdict::skips` gives the failures and the paths
+  (`crates/cores/engine/src/pipeline/skip.rs`): one `Skip` for each entry that a failure
+  skipped, in the run's order, with the entries it waits for or the pipelines its own
+  depends on that skip it (`SkippedBy`), each of them failed or skipped in turn, down to a
+  `Failure`, a failed entry with its `Outcome`. This task gives them to `Report` with the
+  reasons.
+- A `Skip` repeats what two paths share: an entry that reaches one failure along two paths
+  holds that failure twice, and every entry of a pipeline that never started holds the
+  same pipelines. A line therefore grows with each pair of paths that join between a
+  skipped entry and a failure.
+- What skips an entry comes in the order it came to skip it, each entry or pipeline at the
+  first failure behind it ([decisions](../../../docs/pipeline.md#decisions)). Read in that
+  order, a line names two failed entries the skipped one waits for in the order they
+  failed. It names every failure behind one skipped entry before it goes on to the next,
+  so across a whole line the failures are not always in the order they failed.
 - A run skips an entry as soon as the failure that skips it is recorded, and
   `Run::record` does not say what it skipped (`crates/cores/engine/src/pipeline.rs`).
 - An `Outcome` holds no reason: `Failed` has no exit code, `TimedOut` no duration,
@@ -46,8 +58,12 @@ and [output and exit codes](../../../docs/pipeline.md#output-and-exit-codes).
   reason would be told. `Run::entries` lists a run's entries, so a report can tell a run
   of a single entry, whose lines pass through bare, from a run of several.
 - A run that was asked to stop ends with a verdict of kind `VerdictKind::Interrupted`. Its
-  skipped entries hold those that had not started, which have no failure behind them, and
-  its failed entries hold each tool the request stopped, as killed.
+  skipped entries hold those that had not started, and its failed entries hold each tool
+  the request stopped, as killed. `Verdict::skips` holds none of the entries that only the
+  request skipped. It does hold each one that a failure skips as well, an entry that waits
+  for a tool the request stopped among them, with that tool as the failure behind it. An
+  interrupted run prints the lines of those entries like any other run
+  ([decisions](../../../docs/pipeline.md#decisions)).
 
 ## Behaviours to test
 

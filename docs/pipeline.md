@@ -285,9 +285,13 @@ as a minimum coverage are the tool's own flags.
 - Check steps print their findings as `path:line: message`
   ([Built-in checks](built-in-checks.md)).
 - When the run ends, Continual prints one line for each entry that a failure skipped. The
-  line names every failed entry behind the skip, in the order they failed, each with its
-  reason and with the whole path from the skipped entry to it. A developer reads the root
-  cause off that line, without a second run or a look at the configuration.
+  line names every failed entry behind the skip, each with its reason and with the whole
+  path from the skipped entry to it. What skips the entry comes in the order it came to
+  skip it, so two failed entries it waits for come in the order they failed. A developer
+  reads the root cause off that line, without a second run or a look at the configuration.
+- An interrupted run prints those lines too. An entry that waits for a tool the request
+  stopped names that tool, which was killed, and an entry that a failure before the
+  request skipped names that failure.
 - The last line names every failed entry, in the order they failed, and every entry skipped
   because of them.
 
@@ -557,18 +561,23 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   entry failed, failed when every failed entry did run, and could not run when one did
   not. The verdict holds no exit code, since the command line maps its kind to one (E7).
 
-  > Planned: [Name the failures behind each skipped entry](../tickets/first-release/2-pipeline/name-the-failures-behind-each-skipped-entry.md)
+  For each entry that a failure skipped the verdict also holds what skips it, down to the
+  failures. For an entry of a pipeline that started, that is each entry it waits for that
+  failed as a required entry or is skipped itself. For an entry of a pipeline that never
+  started, it is each pipeline its own depends on that failed, with its failed entries,
+  required or not, in the order they failed, or is skipped itself. What is skipped itself
+  comes with what skips it in turn, so every path ends at a failed entry, and each failed
+  entry comes with its outcome. A failure can join the failures behind an entry that is
+  skipped already, so they are complete only in the verdict, and a report prints them as
+  the lines of the skipped entries ([output and exit codes](#output-and-exit-codes)).
 
-  For each skipped entry the verdict also holds what skips it, down to the failures. For
-  an entry of a pipeline that started, that is each entry it waits for that failed as a
-  required entry or is skipped itself. For an entry of a pipeline that never started, it
-  is each pipeline its own depends on that failed, with its failed entries, or is skipped
-  itself. What is skipped itself comes with what skips it in turn, so every path ends at a
-  failed entry, and each failed entry comes with its outcome. A failure can join the
-  failures behind an entry that is skipped already, so they are complete only in the
-  verdict, and a report prints them as the lines of the skipped entries
-  ([output and exit codes](#output-and-exit-codes)). An entry that only a request to stop
-  skipped has no failure behind it.
+  What skips an entry comes in the order it came to skip it: each entry or pipeline at the
+  first failure behind it, in the order the run's entries failed, and those with the same
+  first failure in the order the `depends_on` lists them. What a `depends_on` names twice
+  is there once. An entry that only a request to stop skipped has no failure behind it,
+  and the verdict holds nothing for it. One that a failure skips as well names that
+  failure: an entry that waits for a tool the request stopped names the tool, which was
+  killed and so counts as failed.
 - **`events`**: maps an event to its pipelines, routes the event's files to the packages that
   contain them, filters them with each step's `files`, and expands placeholders. It measures
   each expanded command against the platform's command-line limit, a value the composition
@@ -815,6 +824,20 @@ on that runtime, and maps the verdict to the exit code (A2).
   it is known. Rejected: naming the first failure only, which hides the others until the
   next run; and naming every failure without its path, which leaves the developer to work
   out from the configuration how the entry depends on it.
+- **What skips an entry comes in the order it came to skip it.** Each entry or pipeline
+  behind a skip is placed by the first failure behind it, so a line starts with the
+  failure that skipped the entry and goes on with those that joined afterwards. Those
+  that reach the same first failure keep the order the `depends_on` lists them, as the
+  pipelines of a run do. Rejected: the order of the `depends_on` alone, which can put a
+  failure that joined later before the one that skipped the entry; and the failed entries
+  before the skipped ones, which is no order a developer saw the run in.
+- **An interrupted run prints the lines of its skipped entries too.** Continual says more
+  where a developer looks for a root cause, and a run that was stopped is no exception.
+  An entry that waits for a tool the request stopped is reported with that tool, as
+  killed, and one that an earlier failure skipped with that failure, so the output says
+  why each of them did not run. Rejected: leaving those lines out of an interrupted run,
+  which hides a failure that came before the request and leaves the developer to work out
+  what the stopped tools held up.
 - **The job limit is the repository's configuration.** `[continual] jobs` sits beside the
   pipelines it bounds, so a terminal, a git hook, an agent's hook and CI share one limit
   without each repeating a flag, and a repository whose steps must not overlap sets it to 1.

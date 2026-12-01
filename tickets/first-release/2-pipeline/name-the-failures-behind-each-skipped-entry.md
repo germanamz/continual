@@ -5,7 +5,7 @@ blocks: tickets/first-release/2-pipeline/report-a-run-through-the-report-port
 parent: tickets/first-release/2-pipeline/story
 points: 2
 priority: high
-status: pending
+status: completed
 ---
 
 # Name the failures behind each skipped entry
