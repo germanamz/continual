@@ -735,3 +735,148 @@ fn recording_an_outcome_for_an_entry_that_has_not_started_panics() {
     let mut run = planned(&workspace, &["quick"]);
     run.record(&entry, Outcome::Passed);
 }
+
+/// The workspace of a `release` pipeline, one entry that waits for the design's `ci`
+/// pipeline.
+fn release_after_ci() -> Workspace {
+    workspace([("ci", ci()), ("release", single("publish", &["ci"]))])
+}
+
+/// A run of [`release_after_ci`] in which `fmt` has passed and `clippy` is running,
+/// with that entry. `conventions` is ready, and no other entry has started.
+fn release_with_clippy_running(workspace: &Workspace) -> (Run, RunEntry) {
+    let mut run = planned(workspace, &["release"]);
+    let Some(fmt) = run.start_next() else {
+        panic!("the starting entry should be ready, got: {run:?}");
+    };
+    run.record(&fmt, Outcome::Passed);
+    let Some(clippy) = run.start_next() else {
+        panic!("clippy should be ready once fmt has passed, got: {run:?}");
+    };
+    (run, clippy)
+}
+
+#[test]
+fn a_run_asked_to_stop_starts_no_more_entries() {
+    let workspace = release_after_ci();
+    let (mut run, _clippy) = release_with_clippy_running(&workspace);
+    run.stop();
+    assert_eq!(run.start_next(), None);
+}
+
+#[test]
+fn a_run_asked_to_stop_has_no_verdict_until_every_running_entry_has_ended() {
+    let workspace = release_after_ci();
+    let (mut run, clippy) = release_with_clippy_running(&workspace);
+    run.stop();
+    assert_eq!(run.verdict(), None);
+    run.record(&clippy, Outcome::Killed);
+    assert!(run.verdict().is_some());
+}
+
+#[test]
+fn a_run_asked_to_stop_skips_every_entry_that_has_not_started() {
+    let workspace = release_after_ci();
+    let (mut run, clippy) = release_with_clippy_running(&workspace);
+    run.stop();
+    run.record(&clippy, Outcome::Killed);
+    let verdict = run.verdict().expect("the run has ended");
+    assert_eq!(
+        labels(verdict.skipped()),
+        ["ci/conventions", "ci/test", "release/publish"]
+    );
+}
+
+#[test]
+fn a_run_asked_to_stop_is_interrupted() {
+    let workspace = release_after_ci();
+    let (mut run, clippy) = release_with_clippy_running(&workspace);
+    run.stop();
+    run.record(&clippy, Outcome::Killed);
+    let verdict = run.verdict().expect("the run has ended");
+    assert_eq!(verdict.kind(), VerdictKind::Interrupted);
+    assert_eq!(labels(verdict.failed()), ["ci/clippy"]);
+}
+
+#[test]
+fn a_run_asked_to_stop_is_interrupted_though_its_running_entries_pass() {
+    let workspace = release_after_ci();
+    let (mut run, clippy) = release_with_clippy_running(&workspace);
+    run.stop();
+    run.record(&clippy, Outcome::Passed);
+    let verdict = run.verdict().expect("the run has ended");
+    assert_eq!(verdict.kind(), VerdictKind::Interrupted);
+    assert_eq!(labels(verdict.failed()), [""; 0]);
+    assert_eq!(
+        labels(verdict.skipped()),
+        ["ci/conventions", "ci/test", "release/publish"]
+    );
+}
+
+#[test]
+fn a_run_asked_to_stop_is_interrupted_though_an_entry_could_not_run() {
+    let workspace = release_after_ci();
+    let (mut run, clippy) = release_with_clippy_running(&workspace);
+    run.record(&clippy, Outcome::MissingProgram);
+    let conventions = run.start_next().expect("conventions is ready");
+    run.stop();
+    run.record(&conventions, Outcome::Failed);
+    let verdict = run.verdict().expect("the run has ended");
+    assert_eq!(verdict.kind(), VerdictKind::Interrupted);
+    assert_eq!(labels(verdict.failed()), ["ci/clippy", "ci/conventions"]);
+    assert_eq!(labels(verdict.skipped()), ["ci/test", "release/publish"]);
+}
+
+#[test]
+fn a_run_asked_to_stop_before_any_entry_started_ends_with_every_entry_skipped() {
+    let workspace = workspace([("quick", quick())]);
+    let mut run = planned(&workspace, &["quick"]);
+    run.stop();
+    let verdict = run.verdict().expect("the run has ended");
+    assert_eq!(verdict.kind(), VerdictKind::Interrupted);
+    assert_eq!(
+        labels(verdict.skipped()),
+        ["quick/fmt", "quick/conventions"]
+    );
+}
+
+#[test]
+fn asking_a_run_that_has_ended_to_stop_changes_nothing() {
+    let workspace = workspace([("quick", quick())]);
+    let mut run = planned(&workspace, &["quick"]);
+    let fmt = run.start_next().expect("the starting entry is ready");
+    run.record(&fmt, Outcome::Failed);
+    let ended = run.verdict();
+    run.stop();
+    assert_eq!(run.verdict(), ended);
+    assert_eq!(
+        ended.map(|verdict| verdict.kind()),
+        Some(VerdictKind::Failed)
+    );
+}
+
+#[test]
+fn a_run_lists_its_entries_in_its_order_whatever_has_become_of_them() {
+    let workspace = release_after_ci();
+    let (mut run, clippy) = release_with_clippy_running(&workspace);
+    run.record(&clippy, Outcome::Failed);
+    let entries: Vec<String> = run.entries().map(label).collect();
+    assert_eq!(
+        entries,
+        [
+            "ci/fmt",
+            "ci/clippy",
+            "ci/conventions",
+            "ci/test",
+            "release/publish"
+        ]
+    );
+}
+
+#[test]
+fn a_command_that_was_not_launched_counts_as_could_not_run() {
+    let verdict = verdict_of_quick_after(Outcome::NotLaunched);
+    assert_eq!(verdict.kind(), VerdictKind::CouldNotRun);
+    assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
+    assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
+}

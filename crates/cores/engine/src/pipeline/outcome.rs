@@ -16,6 +16,10 @@ pub enum Outcome {
     TimedOut,
     /// The step's program was not found, so the step could not run.
     MissingProgram,
+    /// The step's program was found and its command could not be launched all the
+    /// same, as when its directory is not there or the program may not be executed,
+    /// so the step could not run.
+    NotLaunched,
 }
 
 impl Outcome {
@@ -23,7 +27,11 @@ impl Outcome {
     pub(super) fn has_failed(self) -> bool {
         match self {
             Self::Passed => false,
-            Self::Failed | Self::Killed | Self::TimedOut | Self::MissingProgram => true,
+            Self::Failed
+            | Self::Killed
+            | Self::TimedOut
+            | Self::MissingProgram
+            | Self::NotLaunched => true,
         }
     }
 
@@ -31,7 +39,7 @@ impl Outcome {
     pub(super) fn has_run(self) -> bool {
         match self {
             Self::Passed | Self::Failed | Self::Killed | Self::TimedOut => true,
-            Self::MissingProgram => false,
+            Self::MissingProgram | Self::NotLaunched => false,
         }
     }
 }

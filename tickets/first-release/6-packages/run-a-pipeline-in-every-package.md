@@ -27,6 +27,10 @@ The run rules at the end of [Pipeline: packages](../../../docs/pipeline.md#packa
   (`crates/cores/engine/src/pipeline.rs`). The run's fixed order has no place for packages
   yet: it is the pipelines asked for in the order asked, each after the pipelines it
   depends on, and within a pipeline the written order.
+- `RunDriver::drive` (`crates/cores/engine/src/pipeline/drive.rs`) runs every entry in one
+  directory, and hands `ToolRunner` that directory with each command. A package's tool
+  runs in the directory the root configuration registers the package under
+  (`[workspace] packages`), so each entry's command takes the directory of its package.
 
 ## Behaviours to test
 

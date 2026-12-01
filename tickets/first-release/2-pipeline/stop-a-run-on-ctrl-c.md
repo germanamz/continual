@@ -20,6 +20,14 @@ code 130.
 The Ctrl-C bullet in [Pipeline: timeouts](../../../docs/pipeline.md#timeouts) and the `process`
 notes in [ports and adapters](../../../docs/pipeline.md#ports-and-adapters).
 
+## Carried over
+
+- `RunDriver::drive` (`crates/cores/engine/src/pipeline/drive.rs`) takes the request to
+  stop as a future that ends once the run is to stop, and never otherwise. The composition
+  root ends it from the signal. The use case then asks `ToolRunner::stop_all` and the run
+  to stop, and returns a verdict of kind `VerdictKind::Interrupted`, which the command line
+  maps to exit code 130.
+
 ## Behaviours to test
 
 - Interrupting the real binary during a run stops the running tools and their children.

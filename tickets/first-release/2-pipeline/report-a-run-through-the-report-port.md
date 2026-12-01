@@ -30,9 +30,24 @@ and [output and exit codes](../../../docs/pipeline.md#output-and-exit-codes).
   is built, and this task gives them to `Report` with the reasons.
 - A run skips an entry as soon as the failure that skips it is recorded, and
   `Run::record` does not say what it skipped (`crates/cores/engine/src/pipeline.rs`).
-- An `Outcome` holds no reason: `Failed` has no exit code, `TimedOut` no duration and
-  `MissingProgram` no program. The reason line, such as `test failed: exit code 101`, needs
-  them from whoever ran the step.
+- An `Outcome` holds no reason: `Failed` has no exit code, `TimedOut` no duration,
+  `MissingProgram` no program and `NotLaunched` not why the launch failed. The reason line,
+  such as `test failed: exit code 101`, needs them from whoever ran the step.
+- `RunDriver::drive` (`crates/cores/engine/src/pipeline/drive.rs`) hands each line, with
+  the entry that wrote it, to a function its caller passes, since `Report` did not exist
+  when it was built. Passing the lines to `Report` changes what the driver or `drive`
+  takes. The use case's tests (`crates/cores/engine/tests/drive.rs`) build the driver and
+  call `drive` in one helper, `Stage::drive_with_jobs`, and editing it is a guarded change
+  (G5), so ask the contributor before the edit.
+- A line reaches the use case as the bytes its tool wrote, its line feed included, and the
+  last line of a stream can lack one (`OutputLine`). How a report ends such a line before
+  another entry's line follows is this task's to say.
+- The use case records each outcome in `Driving::advance`, which is where a failed entry's
+  reason would be told. `Run::entries` lists a run's entries, so a report can tell a run
+  of a single entry, whose lines pass through bare, from a run of several.
+- A run that was asked to stop ends with a verdict of kind `VerdictKind::Interrupted`. Its
+  skipped entries hold those that had not started, which have no failure behind them, and
+  its failed entries hold each tool the request stopped, as killed.
 
 ## Behaviours to test
 

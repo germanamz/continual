@@ -109,7 +109,8 @@ This document describes how the checks work and why they are built this way.
 - **`mutants`** runs `cargo mutants --in-diff` on the changes since the merge base, untracked
   files included, with the settings in `.cargo/mutants.toml`: nextest as the test tool, a copy
   of `.git` in each scratch tree (the arch check lists files through git), and `runner.rs`
-  excluded. Any missed mutant fails.
+  excluded. Any missed mutant fails, and so does a mutant under which the tests run past
+  the time limit, as a loop that no longer ends does: the tests must fail it, and not hang.
 - **`attribution`** rejects AI co-author trailers, session trailers and links, and
   "generated with" lines in a commit message file, a commit range, a pull-request title or a
   pull-request body. Human co-authors and ordinary prose pass.
