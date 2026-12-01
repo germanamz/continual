@@ -24,6 +24,30 @@ every tool when asked.
 The use-case loop in [Pipeline: the engine core](../../../docs/pipeline.md#the-engine-core) and the `ToolRunner` row in
 [ports and adapters](../../../docs/pipeline.md#ports-and-adapters).
 
+## Carried over
+
+- A `Run` (`crates/cores/engine/src/pipeline.rs`) is driven with three operations.
+  `start_next` starts the first ready entry and hands it over, `record` takes how a running
+  entry ended, and `verdict` answers once every entry has ended or is skipped. The run
+  counts no jobs, so the use case stops asking `start_next` when no job is free.
+- Recording an outcome for an entry that is not running panics, so the use case records
+  each entry that `start_next` hands over once.
+- A `RunEntry` names its pipeline and its step. The use case finds the step's command and
+  time limit with `Workspace::step`, which answers `None` for a name it does not hold,
+  though a run names only steps of the workspace it was planned from.
+- An `Outcome` holds how an entry ended and no detail: `Failed` has no exit code, `TimedOut`
+  no duration and `MissingProgram` no program. A new field on one of its variants stops the
+  run's tests (`crates/cores/engine/tests/run.rs`) from compiling, and editing them is a
+  guarded change (G5), so ask the contributor before the edit.
+- A `Run` cannot be told to stop yet. Marking every entry not started as skipped, and a
+  verdict for an interrupted run, are this task's to add: `VerdictKind` holds the first
+  three rows of the table in
+  [output and exit codes](../../../docs/pipeline.md#output-and-exit-codes), and not the
+  fourth.
+- A verdict is to name the failures behind each skipped entry
+  ([Name the failures behind each skipped entry](name-the-failures-behind-each-skipped-entry.md)).
+  An entry that a request to stop skips has no failure behind it.
+
 ## Behaviours to test
 
 - Independent ready entries start together, never more than the job limit at once across

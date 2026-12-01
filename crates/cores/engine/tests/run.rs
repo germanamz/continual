@@ -1,0 +1,737 @@
+//! Behaviour of a [`Run`]: the pipelines it plans, the order their entries become ready
+//! in, what a failure skips, and the verdict it ends with.
+
+use continual_engine::pipeline::{Outcome, PlanError, Run, RunEntry, Verdict, VerdictKind};
+use continual_engine::workspace::{
+    Command, ConfigInput, EntryInput, Located, Location, PipelineInput, StepInput, Workspace,
+};
+
+/// Where every item of these tests is written: a run reads no location.
+fn here() -> Location {
+    Location {
+        file: "continual.toml".to_owned(),
+        line: 1,
+    }
+}
+
+fn located(name: &str) -> Located<String> {
+    Located {
+        value: name.to_owned(),
+        location: here(),
+    }
+}
+
+fn tool_step() -> StepInput {
+    StepInput {
+        location: here(),
+        run: Some(Command {
+            program: "cargo".to_owned(),
+            arguments: Vec::new(),
+        }),
+        checks: Vec::new(),
+        timeout: None,
+    }
+}
+
+/// A required entry that waits for the entries `depends_on` names.
+fn entry(step: &str, depends_on: &[&str]) -> EntryInput {
+    EntryInput {
+        location: here(),
+        step: step.to_owned(),
+        depends_on: depends_on.iter().map(|&above| located(above)).collect(),
+        required: None,
+    }
+}
+
+/// An entry like [`entry`] that is not required.
+fn optional(step: &str, depends_on: &[&str]) -> EntryInput {
+    EntryInput {
+        required: Some(false),
+        ..entry(step, depends_on)
+    }
+}
+
+/// A pipeline that waits for the pipelines `depends_on` names.
+fn pipeline<const COUNT: usize>(
+    depends_on: &[&str],
+    entries: [EntryInput; COUNT],
+) -> PipelineInput {
+    PipelineInput {
+        location: here(),
+        depends_on: depends_on.iter().map(|&before| located(before)).collect(),
+        entries: entries.into(),
+    }
+}
+
+/// The `ci` pipeline of the design's example: `fmt` starts it, `clippy` and
+/// `conventions` wait for `fmt`, `conventions` is not required, and `test` waits for
+/// `clippy`.
+fn ci() -> PipelineInput {
+    pipeline(
+        &[],
+        [
+            entry("fmt", &[]),
+            entry("clippy", &["fmt"]),
+            optional("conventions", &["fmt"]),
+            entry("test", &["clippy"]),
+        ],
+    )
+}
+
+/// The `quick` pipeline of the design's example: `fmt`, then `conventions`.
+fn quick() -> PipelineInput {
+    pipeline(&[], [entry("fmt", &[]), entry("conventions", &["fmt"])])
+}
+
+/// A pipeline of one entry, `step`, that waits for the pipelines `depends_on` names.
+fn single(step: &str, depends_on: &[&str]) -> PipelineInput {
+    pipeline(depends_on, [entry(step, &[])])
+}
+
+/// The workspace that holds `pipelines`, with a tool step for every step they list.
+fn workspace<const COUNT: usize>(pipelines: [(&str, PipelineInput); COUNT]) -> Workspace {
+    let entries = pipelines.iter().flat_map(|(_, pipeline)| &pipeline.entries);
+    let steps = entries.map(|entry| (entry.step.clone(), tool_step()));
+    let steps = steps.collect();
+    let named = |(name, pipeline): (&str, PipelineInput)| (name.to_owned(), pipeline);
+    let config = ConfigInput {
+        jobs: None,
+        timeout: None,
+        steps,
+        pipelines: pipelines.into_iter().map(named).collect(),
+    };
+    match Workspace::build(config) {
+        Ok(workspace) => workspace,
+        Err(problems) => panic!("the configuration should be valid, got: {problems:?}"),
+    }
+}
+
+/// The run of the pipelines `asked` names in `workspace`, which holds them all.
+fn planned(workspace: &Workspace, asked: &[&str]) -> Run {
+    match Run::plan(workspace, asked) {
+        Ok(run) => run,
+        Err(error) => panic!("the run should be planned, got: {error}"),
+    }
+}
+
+/// An entry of a run as `pipeline/step`.
+fn label(entry: &RunEntry) -> String {
+    format!("{}/{}", entry.pipeline().as_str(), entry.step().as_str())
+}
+
+fn labels(entries: &[RunEntry]) -> Vec<String> {
+    entries.iter().map(label).collect()
+}
+
+/// A run with the entries the test has started and not finished, as the use case that
+/// drives a run holds them.
+struct Driver {
+    run: Run,
+    running: Vec<RunEntry>,
+}
+
+impl Driver {
+    fn plan(workspace: &Workspace, asked: &[&str]) -> Self {
+        Self {
+            run: planned(workspace, asked),
+            running: Vec::new(),
+        }
+    }
+
+    /// Starts every entry that is ready and names each one, in the order the run gives
+    /// them.
+    fn start_ready(&mut self) -> Vec<String> {
+        let mut started = Vec::new();
+        while let Some(entry) = self.run.start_next() {
+            let name = label(&entry);
+            assert!(!self.running.contains(&entry), "{name} started twice");
+            started.push(name);
+            self.running.push(entry);
+        }
+        started
+    }
+
+    /// Records `outcome` for the running entry that `name` labels.
+    fn finish(&mut self, name: &str, outcome: Outcome) {
+        let running = self.running.iter();
+        let Some(place) = running.clone().position(|entry| label(entry) == name) else {
+            let running: Vec<String> = running.map(label).collect();
+            panic!("{name} should be running, but only {running:?} are");
+        };
+        let entry = self.running.remove(place);
+        self.run.record(&entry, outcome);
+    }
+
+    /// Records that each of the running entries `names` label has passed.
+    fn pass<const COUNT: usize>(&mut self, names: [&str; COUNT]) {
+        for name in names {
+            self.finish(name, Outcome::Passed);
+        }
+    }
+
+    /// Whether the run has ended, so that it has a verdict.
+    fn has_ended(&self) -> bool {
+        self.run.verdict().is_some()
+    }
+
+    /// The verdict of the run, which has ended.
+    fn verdict(&self) -> Verdict {
+        match self.run.verdict() {
+            Some(verdict) => verdict,
+            None => panic!("the run should have ended, got: {:?}", self.run),
+        }
+    }
+}
+
+#[test]
+fn only_the_starting_entry_of_a_pipeline_is_ready_at_first() {
+    let workspace = workspace([("ci", ci())]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    assert_eq!(run.start_ready(), ["ci/fmt"]);
+}
+
+#[test]
+fn an_entry_that_has_started_is_not_ready_again() {
+    let workspace = workspace([("ci", ci())]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    run.start_ready();
+    assert_eq!(run.start_ready(), [""; 0]);
+}
+
+#[test]
+fn the_pipelines_asked_for_start_in_the_order_asked() {
+    let lint = pipeline(&[], [entry("clippy", &[])]);
+    let quick = pipeline(&[], [entry("fmt", &[])]);
+    let workspace = workspace([("ci", ci()), ("lint", lint), ("quick", quick)]);
+    let mut run = Driver::plan(&workspace, &["quick", "ci", "lint"]);
+    assert_eq!(run.start_ready(), ["quick/fmt", "ci/fmt", "lint/clippy"]);
+}
+
+#[test]
+fn a_pipeline_that_was_not_asked_for_is_not_in_the_run() {
+    let quick = pipeline(&[], [entry("fmt", &[])]);
+    let workspace = workspace([("ci", ci()), ("quick", quick)]);
+    let mut run = Driver::plan(&workspace, &["quick"]);
+    assert_eq!(run.start_ready(), ["quick/fmt"]);
+}
+
+#[test]
+fn a_pipeline_asked_for_twice_is_in_the_run_once() {
+    let quick = pipeline(&[], [entry("fmt", &[])]);
+    let workspace = workspace([("ci", ci()), ("quick", quick)]);
+    let mut run = Driver::plan(&workspace, &["quick", "ci", "quick"]);
+    assert_eq!(run.start_ready(), ["quick/fmt", "ci/fmt"]);
+}
+
+#[test]
+fn a_step_listed_in_two_pipelines_of_a_run_is_an_entry_of_each() {
+    let quick = pipeline(&[], [entry("fmt", &[])]);
+    let workspace = workspace([("ci", ci()), ("quick", quick)]);
+    let mut run = Driver::plan(&workspace, &["ci", "quick"]);
+    assert_eq!(run.start_ready(), ["ci/fmt", "quick/fmt"]);
+}
+
+#[test]
+fn asking_for_pipelines_the_workspace_does_not_hold_is_an_error_that_names_each_once() {
+    let workspace = workspace([("ci", ci())]);
+    let error = match Run::plan(&workspace, &["lnt", "ci", "CI", "lnt"]) {
+        Ok(run) => panic!("the run should not be planned, got: {run:?}"),
+        Err(error) => error,
+    };
+    assert_eq!(
+        error,
+        PlanError::UnknownPipelines {
+            names: vec!["lnt".to_owned(), "CI".to_owned()],
+        }
+    );
+}
+
+#[test]
+fn one_unknown_pipeline_reads_as_one() {
+    let error = PlanError::UnknownPipelines {
+        names: vec!["lnt".to_owned()],
+    };
+    assert_eq!(error.to_string(), r#"unknown pipeline "lnt""#);
+}
+
+#[test]
+fn several_unknown_pipelines_read_as_a_list() {
+    let error = PlanError::UnknownPipelines {
+        names: vec!["lnt".to_owned(), "tset".to_owned(), "CI".to_owned()],
+    };
+    assert_eq!(
+        error.to_string(),
+        r#"unknown pipelines "lnt", "tset", "CI""#
+    );
+}
+
+#[test]
+fn entries_that_wait_for_the_same_entry_are_ready_together_in_written_order() {
+    let workspace = workspace([("ci", ci())]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    run.start_ready();
+    run.pass(["ci/fmt"]);
+    assert_eq!(run.start_ready(), ["ci/clippy", "ci/conventions"]);
+}
+
+#[test]
+fn an_entry_waits_for_every_entry_it_depends_on_to_finish() {
+    let build = pipeline(
+        &[],
+        [
+            entry("fetch", &[]),
+            entry("compile", &["fetch"]),
+            entry("generate", &["fetch"]),
+            entry("link", &["generate", "compile"]),
+        ],
+    );
+    let workspace = workspace([("build", build)]);
+    let mut run = Driver::plan(&workspace, &["build"]);
+    run.start_ready();
+    run.pass(["build/fetch"]);
+    run.start_ready();
+    run.pass(["build/generate"]);
+    assert_eq!(run.start_ready(), [""; 0]);
+    run.pass(["build/compile"]);
+    assert_eq!(run.start_ready(), ["build/link"]);
+}
+
+#[test]
+fn an_entry_that_one_depends_on_names_twice_is_waited_for_once() {
+    let quick = pipeline(
+        &[],
+        [entry("fmt", &[]), entry("conventions", &["fmt", "fmt"])],
+    );
+    let workspace = workspace([("quick", quick)]);
+    let mut run = Driver::plan(&workspace, &["quick"]);
+    run.start_ready();
+    run.pass(["quick/fmt"]);
+    assert_eq!(run.start_ready(), ["quick/conventions"]);
+}
+
+#[test]
+fn a_run_holds_every_pipeline_the_pipelines_asked_for_depend_on_and_nothing_else() {
+    let workspace = workspace([
+        ("setup", single("install", &[])),
+        ("build", single("compile", &["setup"])),
+        ("ci", single("fmt", &["build"])),
+        ("quick", single("fmt", &[])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    assert_eq!(run.start_ready(), ["setup/install"]);
+    run.pass(["setup/install"]);
+    assert_eq!(run.start_ready(), ["build/compile"]);
+    run.pass(["build/compile"]);
+    assert_eq!(run.start_ready(), ["ci/fmt"]);
+    run.pass(["ci/fmt"]);
+    assert_eq!(run.start_ready(), [""; 0]);
+}
+
+#[test]
+fn a_starting_entry_waits_for_every_pipeline_its_pipeline_depends_on_to_pass() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("lint", single("clippy", &[])),
+        ("ci", single("fmt", &["build", "lint"])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    run.start_ready();
+    run.pass(["build/compile"]);
+    assert_eq!(run.start_ready(), [""; 0]);
+    run.pass(["lint/clippy"]);
+    assert_eq!(run.start_ready(), ["ci/fmt"]);
+}
+
+#[test]
+fn a_pipeline_has_passed_only_once_every_entry_of_it_has() {
+    let build = pipeline(&[], [entry("compile", &[]), entry("link", &["compile"])]);
+    let workspace = workspace([("build", build), ("ci", single("fmt", &["build"]))]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    run.start_ready();
+    run.pass(["build/compile"]);
+    assert_eq!(run.start_ready(), ["build/link"]);
+    run.pass(["build/link"]);
+    assert_eq!(run.start_ready(), ["ci/fmt"]);
+}
+
+#[test]
+fn a_pipeline_with_no_entries_has_passed_only_once_the_pipelines_it_depends_on_have() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("gathered", pipeline(&["build"], [])),
+        ("ci", single("fmt", &["gathered"])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    assert_eq!(run.start_ready(), ["build/compile"]);
+    run.pass(["build/compile"]);
+    assert_eq!(run.start_ready(), ["ci/fmt"]);
+}
+
+#[test]
+fn the_pipelines_depended_on_come_before_their_pipeline_in_the_order_it_lists_them() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("lint", single("clippy", &[])),
+        ("ci", single("test", &["lint", "build"])),
+        ("quick", single("fmt", &[])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["ci", "quick"]);
+    assert_eq!(
+        run.start_ready(),
+        ["lint/clippy", "build/compile", "quick/fmt"]
+    );
+}
+
+#[test]
+fn ready_entries_come_in_the_order_of_their_pipelines_whichever_was_ready_first() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("ci", single("test", &["build"])),
+        ("setup", single("install", &[])),
+        ("quick", single("fmt", &["setup"])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["ci", "quick"]);
+    run.start_ready();
+    run.pass(["setup/install", "build/compile"]);
+    assert_eq!(run.start_ready(), ["ci/test", "quick/fmt"]);
+}
+
+#[test]
+fn a_pipeline_that_two_pipelines_depend_on_is_in_the_run_once() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("ci", single("test", &["build"])),
+        ("release", single("publish", &["build"])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["ci", "release"]);
+    assert_eq!(run.start_ready(), ["build/compile"]);
+    run.pass(["build/compile"]);
+    assert_eq!(run.start_ready(), ["ci/test", "release/publish"]);
+}
+
+#[test]
+fn a_pipeline_that_one_depends_on_names_twice_is_in_the_run_once() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("ci", single("test", &["build", "build"])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    assert_eq!(run.start_ready(), ["build/compile"]);
+    run.pass(["build/compile"]);
+    assert_eq!(run.start_ready(), ["ci/test"]);
+}
+
+#[test]
+fn a_step_listed_in_two_pipelines_of_a_run_runs_once_for_each() {
+    let quick = pipeline(&[], [entry("fmt", &[]), entry("conventions", &["fmt"])]);
+    let workspace = workspace([("ci", ci()), ("quick", quick)]);
+    let mut run = Driver::plan(&workspace, &["ci", "quick"]);
+    run.start_ready();
+    run.pass(["ci/fmt"]);
+    assert_eq!(run.start_ready(), ["ci/clippy", "ci/conventions"]);
+    run.pass(["quick/fmt"]);
+    assert_eq!(run.start_ready(), ["quick/conventions"]);
+}
+
+#[test]
+fn a_run_has_no_verdict_while_an_entry_waits_or_runs() {
+    let workspace = workspace([("quick", quick())]);
+    let mut run = Driver::plan(&workspace, &["quick"]);
+    assert!(!run.has_ended());
+    run.start_ready();
+    assert!(!run.has_ended());
+    run.pass(["quick/fmt"]);
+    assert!(!run.has_ended());
+    run.start_ready();
+    assert!(!run.has_ended());
+    run.pass(["quick/conventions"]);
+    assert!(run.has_ended());
+}
+
+#[test]
+fn a_run_in_which_every_entry_passed_passes() {
+    let workspace = workspace([("quick", quick())]);
+    let mut run = Driver::plan(&workspace, &["quick"]);
+    run.start_ready();
+    run.pass(["quick/fmt"]);
+    run.start_ready();
+    run.pass(["quick/conventions"]);
+    let verdict = run.verdict();
+    assert_eq!(verdict.kind(), VerdictKind::Passed);
+    assert_eq!(labels(verdict.failed()), [""; 0]);
+    assert_eq!(labels(verdict.skipped()), [""; 0]);
+}
+
+#[test]
+fn a_run_of_no_pipelines_passes_at_once() {
+    let workspace = workspace([("quick", quick())]);
+    let run = Driver::plan(&workspace, &[]);
+    assert_eq!(run.verdict().kind(), VerdictKind::Passed);
+}
+
+#[test]
+fn a_run_of_a_pipeline_with_no_entries_passes_at_once() {
+    let workspace = workspace([("nothing", pipeline(&[], []))]);
+    let run = Driver::plan(&workspace, &["nothing"]);
+    assert_eq!(run.verdict().kind(), VerdictKind::Passed);
+}
+
+#[test]
+fn a_failed_entry_that_is_not_required_lets_the_entries_that_wait_for_it_start() {
+    let lint = pipeline(
+        &[],
+        [
+            entry("fmt", &[]),
+            optional("conventions", &["fmt"]),
+            entry("clippy", &["conventions"]),
+        ],
+    );
+    let workspace = workspace([("lint", lint)]);
+    let mut run = Driver::plan(&workspace, &["lint"]);
+    run.start_ready();
+    run.pass(["lint/fmt"]);
+    run.start_ready();
+    run.finish("lint/conventions", Outcome::Failed);
+    assert_eq!(run.start_ready(), ["lint/clippy"]);
+}
+
+#[test]
+fn a_run_with_a_failed_entry_fails_though_the_entry_is_not_required() {
+    let workspace = workspace([("ci", ci())]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    run.start_ready();
+    run.pass(["ci/fmt"]);
+    run.start_ready();
+    run.finish("ci/conventions", Outcome::Failed);
+    run.pass(["ci/clippy"]);
+    run.start_ready();
+    run.pass(["ci/test"]);
+    let verdict = run.verdict();
+    assert_eq!(verdict.kind(), VerdictKind::Failed);
+    assert_eq!(labels(verdict.failed()), ["ci/conventions"]);
+    assert_eq!(labels(verdict.skipped()), [""; 0]);
+}
+
+#[test]
+fn the_verdict_names_the_failed_entries_in_the_order_they_failed() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("lint", single("clippy", &[])),
+        ("quick", single("fmt", &[])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["build", "lint", "quick"]);
+    run.start_ready();
+    run.finish("quick/fmt", Outcome::Failed);
+    run.pass(["lint/clippy"]);
+    run.finish("build/compile", Outcome::Failed);
+    let verdict = run.verdict();
+    assert_eq!(labels(verdict.failed()), ["quick/fmt", "build/compile"]);
+}
+
+#[test]
+fn a_failed_required_entry_skips_every_entry_downstream_of_it() {
+    let workspace = workspace([("ci", ci())]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    run.start_ready();
+    run.finish("ci/fmt", Outcome::Failed);
+    assert_eq!(run.start_ready(), [""; 0]);
+    let verdict = run.verdict();
+    assert_eq!(labels(verdict.failed()), ["ci/fmt"]);
+    assert_eq!(
+        labels(verdict.skipped()),
+        ["ci/clippy", "ci/conventions", "ci/test"]
+    );
+}
+
+#[test]
+fn a_failed_required_entry_skips_no_entry_that_does_not_wait_for_it() {
+    let workspace = workspace([("ci", ci())]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    run.start_ready();
+    run.pass(["ci/fmt"]);
+    run.start_ready();
+    run.finish("ci/clippy", Outcome::Failed);
+    assert!(!run.has_ended());
+    run.pass(["ci/conventions"]);
+    let verdict = run.verdict();
+    assert_eq!(labels(verdict.failed()), ["ci/clippy"]);
+    assert_eq!(labels(verdict.skipped()), ["ci/test"]);
+}
+
+#[test]
+fn an_entry_is_skipped_when_one_of_the_entries_it_waits_for_fails_as_required() {
+    let build = pipeline(
+        &[],
+        [
+            entry("fetch", &[]),
+            entry("compile", &["fetch"]),
+            entry("generate", &["fetch"]),
+            entry("link", &["generate", "compile"]),
+        ],
+    );
+    let workspace = workspace([("build", build)]);
+    let mut run = Driver::plan(&workspace, &["build"]);
+    run.start_ready();
+    run.pass(["build/fetch"]);
+    run.start_ready();
+    run.finish("build/compile", Outcome::Failed);
+    run.pass(["build/generate"]);
+    assert_eq!(run.start_ready(), [""; 0]);
+    assert_eq!(labels(run.verdict().skipped()), ["build/link"]);
+}
+
+#[test]
+fn a_failed_pipeline_skips_every_pipeline_that_depends_on_it() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        (
+            "ci",
+            pipeline(
+                &["build"],
+                [entry("fmt", &[]), entry("conventions", &["fmt"])],
+            ),
+        ),
+        ("release", single("publish", &["ci"])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["release"]);
+    run.start_ready();
+    run.finish("build/compile", Outcome::Failed);
+    assert_eq!(run.start_ready(), [""; 0]);
+    let verdict = run.verdict();
+    assert_eq!(labels(verdict.failed()), ["build/compile"]);
+    assert_eq!(
+        labels(verdict.skipped()),
+        ["ci/fmt", "ci/conventions", "release/publish"]
+    );
+}
+
+#[test]
+fn a_pipeline_that_failed_in_an_entry_that_is_not_required_skips_the_pipelines_that_depend_on_it() {
+    let lint = pipeline(&[], [optional("clippy", &[])]);
+    let workspace = workspace([("lint", lint), ("ci", single("test", &["lint"]))]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    run.start_ready();
+    run.finish("lint/clippy", Outcome::Failed);
+    assert_eq!(run.start_ready(), [""; 0]);
+    assert_eq!(labels(run.verdict().skipped()), ["ci/test"]);
+}
+
+#[test]
+fn a_skipped_pipeline_with_no_entries_skips_the_pipelines_that_depend_on_it() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("gathered", pipeline(&["build"], [])),
+        ("ci", single("test", &["gathered"])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["ci"]);
+    run.start_ready();
+    run.finish("build/compile", Outcome::Failed);
+    assert_eq!(run.start_ready(), [""; 0]);
+    assert_eq!(labels(run.verdict().skipped()), ["ci/test"]);
+}
+
+#[test]
+fn a_failed_pipeline_skips_no_pipeline_that_does_not_depend_on_it() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("ci", single("test", &["build"])),
+        ("quick", quick()),
+    ]);
+    let mut run = Driver::plan(&workspace, &["ci", "quick"]);
+    run.start_ready();
+    run.finish("build/compile", Outcome::Failed);
+    run.pass(["quick/fmt"]);
+    assert_eq!(run.start_ready(), ["quick/conventions"]);
+    run.pass(["quick/conventions"]);
+    assert_eq!(labels(run.verdict().skipped()), ["ci/test"]);
+}
+
+#[test]
+fn the_verdict_names_the_skipped_entries_in_the_order_of_the_run() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("ci", single("test", &["build"])),
+        ("quick", quick()),
+    ]);
+    let mut run = Driver::plan(&workspace, &["ci", "quick"]);
+    run.start_ready();
+    run.finish("quick/fmt", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed);
+    assert_eq!(
+        labels(run.verdict().skipped()),
+        ["ci/test", "quick/conventions"]
+    );
+}
+
+/// The verdict of a run of [`quick`] whose starting entry ended with `outcome`.
+fn verdict_of_quick_after(outcome: Outcome) -> Verdict {
+    let workspace = workspace([("quick", quick())]);
+    let mut run = Driver::plan(&workspace, &["quick"]);
+    run.start_ready();
+    run.finish("quick/fmt", outcome);
+    run.verdict()
+}
+
+#[test]
+fn a_tool_that_timed_out_counts_as_failed() {
+    let verdict = verdict_of_quick_after(Outcome::TimedOut);
+    assert_eq!(verdict.kind(), VerdictKind::Failed);
+    assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
+    assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
+}
+
+#[test]
+fn a_tool_that_was_killed_counts_as_failed() {
+    let verdict = verdict_of_quick_after(Outcome::Killed);
+    assert_eq!(verdict.kind(), VerdictKind::Failed);
+    assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
+    assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
+}
+
+#[test]
+fn a_missing_program_counts_as_could_not_run() {
+    let verdict = verdict_of_quick_after(Outcome::MissingProgram);
+    assert_eq!(verdict.kind(), VerdictKind::CouldNotRun);
+    assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
+    assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
+}
+
+#[test]
+fn a_run_with_an_entry_that_could_not_run_could_not_run_whatever_else_failed() {
+    let workspace = workspace([
+        ("build", single("compile", &[])),
+        ("lint", single("clippy", &[])),
+        ("quick", single("fmt", &[])),
+    ]);
+    let mut run = Driver::plan(&workspace, &["build", "lint", "quick"]);
+    run.start_ready();
+    run.finish("build/compile", Outcome::Failed);
+    run.finish("lint/clippy", Outcome::MissingProgram);
+    run.finish("quick/fmt", Outcome::TimedOut);
+    let verdict = run.verdict();
+    assert_eq!(verdict.kind(), VerdictKind::CouldNotRun);
+    assert_eq!(
+        labels(verdict.failed()),
+        ["build/compile", "lint/clippy", "quick/fmt"]
+    );
+}
+
+#[test]
+#[should_panic(expected = "is not running")]
+fn recording_an_outcome_for_an_entry_that_has_ended_panics() {
+    let workspace = workspace([("quick", quick())]);
+    let mut run = planned(&workspace, &["quick"]);
+    let entry = run.start_next().expect("the starting entry is ready");
+    run.record(&entry, Outcome::Failed);
+    run.record(&entry, Outcome::Passed);
+}
+
+#[test]
+#[should_panic(expected = "is not running")]
+fn recording_an_outcome_for_an_entry_that_has_not_started_panics() {
+    let workspace = workspace([("quick", quick())]);
+    let mut another = planned(&workspace, &["quick"]);
+    let entry = another.start_next().expect("the starting entry is ready");
+    let mut run = planned(&workspace, &["quick"]);
+    run.record(&entry, Outcome::Passed);
+}

@@ -27,6 +27,15 @@ adapters into the engine core.
 - A `Workspace` finds a pipeline by its name (`Workspace::pipeline`) and has no way to list
   its pipelines. Listing the pipelines that exist for an unknown one needs that from the
   engine, unless an earlier task has added it.
+- `Run::plan` answers a pipeline asked for that the workspace does not hold with
+  `PlanError::UnknownPipelines`, and plans nothing. The error holds each unknown name once,
+  in the order asked, and prints as `unknown pipeline "lnt"`.
+- A verdict holds no exit code (E7). `Verdict::kind` is `Passed`, `Failed` or `CouldNotRun`,
+  the first three rows of the table in
+  [output and exit codes](../../../docs/pipeline.md#output-and-exit-codes), and the command
+  line maps each kind to its code.
+- `continual run ci ci` runs `ci` once: a pipeline is in a run once, however often the
+  command names it.
 
 ## Behaviours to test
 

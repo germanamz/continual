@@ -5,7 +5,7 @@ blocks: tickets/first-release/2-pipeline/drive-a-run-through-the-tool-runner
 parent: tickets/first-release/2-pipeline/story
 points: 3
 priority: high
-status: pending
+status: completed
 ---
 
 # Schedule a run in the engine

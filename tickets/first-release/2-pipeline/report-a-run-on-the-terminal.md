@@ -28,6 +28,8 @@ arrives, say why each failed step failed, and end with the verdict, on the outpu
 - In a run of more than one entry, each line carries the step's name as a prefix, such as
   `test | `, and its package in a monorepo; a run of one entry passes lines through bare.
 - A failed step prints one line with its reason, such as `test failed: exit code 101`.
+- When the run ends, each skipped entry prints one line with every failure behind it, each
+  with its reason and the whole path to it, as the examples in the design show.
 - The last line names every failed and skipped entry.
 - Given buffers instead of standard output and error, the adapter writes the same text into
   them.

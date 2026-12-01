@@ -20,6 +20,14 @@ directory.
 
 The run rules at the end of [Pipeline: packages](../../../docs/pipeline.md#packages).
 
+## Carried over
+
+- A `RunEntry` names a pipeline and a step and no package, and `Run::plan` takes the
+  pipelines asked for as the names of one workspace's pipelines
+  (`crates/cores/engine/src/pipeline.rs`). The run's fixed order has no place for packages
+  yet: it is the pipelines asked for in the order asked, each after the pipelines it
+  depends on, and within a pipeline the written order.
+
 ## Behaviours to test
 
 - From the root, `continual run check` runs `check` in every package that has it, and in the

@@ -21,7 +21,10 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
   from ([Library crates](#library-crates)).
 - The engine core exposes the step definitions and the pipelines of its `workspace` module:
   `Workspace::build` turns configuration input into a workspace of valid steps and
-  pipelines, or reports every problem with its location
+  pipelines, or reports every problem with its location. It also exposes the `Run` of its
+  `pipeline` module, a state machine: `Run::plan` plans the pipelines asked for and the
+  pipelines they depend on, and the run then hands over each entry that may start, records
+  how each one ended and ends with a verdict
   ([Pipeline](pipeline.md#the-engine-core)).
 - The library crate `continual-vocabulary` exposes two plain records: `Location`, a file and
   a line, which prints as `file:line`, and `Located<T>`, a value with the place it is
@@ -36,7 +39,7 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
 
 | Crate | Path | Role |
 | --- | --- | --- |
-| `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions and the pipelines of its `workspace` module, with the configuration input they are built from and the problems they are rejected with. No I/O and no technology dependencies. |
+| `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions and the pipelines of its `workspace` module, with the configuration input they are built from and the problems they are rejected with, and the run of its `pipeline` module, with its outcomes and its verdict. No I/O and no technology dependencies. |
 | `continual-registry` | `crates/cores/registry/` | The registry core: domain types and, as they arrive, driven-port traits. No I/O and no technology dependencies. |
 | `continual-vocabulary` | `crates/libraries/vocabulary/` | The library crate: the data several cores mean the same way, so far `Location`, `Located<T>` and `Name`. No I/O and no technology dependencies. |
 | `continual` | `crates/continual/` | The CLI binary. `main.rs` is the composition root and `cli.rs` the driving adapter, built on clap. |
@@ -67,8 +70,8 @@ Continual's rules are split into cores. Each is a crate under `crates/cores/<nam
 holds one unit of logic and depends on no other core. Of the workspace's crates it may use
 only [library crates](#library-crates).
 The registry core is there already and holds `CheckName`, and so is the engine core, which
-holds the step definitions and the pipelines of its `workspace` module. The rest of both and
-the other cores are planned.
+holds the step definitions and the pipelines of its `workspace` module and the run of its
+`pipeline` module. The rest of both and the other cores are planned.
 
 | Core | Path | Holds | Designed in |
 | --- | --- | --- | --- |

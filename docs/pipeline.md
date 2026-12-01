@@ -228,7 +228,8 @@ needs one.
 > Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
 
 `continual run <pipeline>...` runs the named pipelines, each after the pipelines it depends
-on. A pipeline starts with its starting entry; every later entry starts when every entry it
+on. A pipeline is in a run once, however often the command names it or other pipelines depend
+on it. A pipeline starts with its starting entry; every later entry starts when every entry it
 depends on has finished, so entries that do not depend on each other run at the same time, up
 to the job limit across the run: `[continual] jobs`, or `--jobs <n>` for one invocation, and
 the number of CPUs when neither is given. A check step counts as one job, like a tool step.
@@ -247,8 +248,9 @@ and within a pipeline the entry written first starts first.
   transitively.
 - When an entry with `required = false` fails, its failure is reported and the entries that
   depend on it still run.
-- A pipeline passes when none of its entries failed. When a pipeline fails, every pipeline
-  that depends on it is skipped.
+- A pipeline passes when none of its entries failed, and one with no entries once the
+  pipelines it depends on have passed. When a pipeline fails, every pipeline that depends on
+  it is skipped, and so is every pipeline that depends on a skipped one.
 - A step listed in several pipelines of one run runs once for each of them; Continual never
   reuses an outcome.
 - An entry that an [event](#events) leaves with no matching files is skipped without failing:
@@ -278,8 +280,36 @@ as a minimum coverage are the tool's own flags.
   timeout, or why it could not run, such as `test failed: exit code 101`.
 - Check steps print their findings as `path:line: message`
   ([Built-in checks](built-in-checks.md)).
+- When the run ends, Continual prints one line for each entry that a failure skipped. The
+  line names every failed entry behind the skip, in the order they failed, each with its
+  reason and with the whole path from the skipped entry to it. A developer reads the root
+  cause off that line, without a second run or a look at the configuration.
 - The last line names every failed entry, in the order they failed, and every entry skipped
   because of them.
+
+A skipped entry is reported when the run ends because only then is every failure behind it
+known. Take a pipeline `ci` in which `clippy` and `conventions` each wait for `fmt`, `test`
+waits for both, and every entry is required, and a pipeline `release` that depends on `ci`
+and lists `package`, then `publish`. `fmt` passes, `clippy` exits with code 101, and a
+moment later `conventions` exits with code 1. `test` is skipped as soon as `clippy` fails,
+and `conventions` joins the failures behind it afterwards. The run ends with lines such as:
+
+```text
+test skipped: waits for clippy, which failed (exit code 101), and for conventions, which failed (exit code 1)
+package skipped: release depends on ci, in which clippy failed (exit code 101) and conventions failed (exit code 1)
+publish skipped: release depends on ci, in which clippy failed (exit code 101) and conventions failed (exit code 1)
+```
+
+The path of an entry in a pipeline that started goes through the entries it waits for, and
+the path of an entry in a pipeline that never started goes through the pipelines its own
+depends on. A path goes on through each skipped entry and each skipped pipeline until it
+reaches a failed entry, and an entry that reaches one failure along two paths names both.
+Had `fmt` failed with exit code 1 in the same run, `test` would have two paths to that one
+failure:
+
+```text
+test skipped: waits for clippy, skipped because it waits for fmt, which failed (exit code 1), and for conventions, skipped because it waits for fmt, which failed (exit code 1)
+```
 
 | Exit code | Meaning |
 | --- | --- |
@@ -487,6 +517,44 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   downstream of a failed required entry and the pipelines that depend on a failed one, and ends
   with a verdict naming every failed and skipped entry. It holds no threads and no clock: it
   says what may start and records what finished.
+
+  `Run::plan` takes a `Workspace` and the names of the pipelines asked for. It checks no
+  graph, since a workspace holds only valid ones, and it puts each pipeline in the run once.
+  A name that is no pipeline of the workspace is an error, which plans nothing and holds
+  every such name once, in the order asked. An entry of a run is a pipeline's name with a
+  step's name, so a step that two pipelines list is two entries.
+
+  A run has three operations. `start_next` starts the first ready entry in the fixed order
+  and hands it over, so whoever drives the run asks again for as long as a job is free and
+  an entry is ready. `record` takes how a running entry ended, its outcome. `verdict`
+  answers once every entry has ended or is skipped, and not before. Recording an outcome
+  for an entry that is not running is a bug in the caller, and it panics (E3).
+
+  An entry is ready once every entry it waits for has ended and every pipeline its own
+  depends on has passed. An entry is skipped as soon as the failure that skips it is
+  recorded: the entries downstream of a failed required entry, and every entry of a
+  pipeline that depends on one that can pass no more, because it failed or was skipped
+  itself.
+
+  An outcome is passed, failed, killed, timed out or missing program. All but the first
+  count as failed. A step whose program is missing could not run, and the others did run.
+  The verdict holds the failed entries in the order they failed, the skipped entries in the
+  run's order, and which of three kinds it is, the first three rows of the table in
+  [output and exit codes](#output-and-exit-codes): passed when no entry failed, failed
+  when every failed entry did run, and could not run otherwise. The verdict holds no exit
+  code, since the command line maps its kind to one (E7).
+
+  > Planned: [Name the failures behind each skipped entry](../tickets/first-release/2-pipeline/name-the-failures-behind-each-skipped-entry.md)
+
+  For each skipped entry the verdict also holds what skips it, down to the failures. For
+  an entry of a pipeline that started, that is each entry it waits for that failed as a
+  required entry or is skipped itself. For an entry of a pipeline that never started, it
+  is each pipeline its own depends on that failed, with its failed entries, or is skipped
+  itself. What is skipped itself comes with what skips it in turn, so every path ends at a
+  failed entry, and each failed entry comes with its outcome. A failure can join the
+  failures behind an entry that is skipped already, so they are complete only in the
+  verdict, and a report prints them as the lines of the skipped entries
+  ([output and exit codes](#output-and-exit-codes)).
 - **`events`**: maps an event to its pipelines, routes the event's files to the packages that
   contain them, filters them with each step's `files`, and expands placeholders. It measures
   each expanded command against the platform's command-line limit, a value the composition
@@ -640,6 +708,21 @@ on that runtime, and maps the verdict to the exit code (A2).
   language's futures: the runtime that executes them is built outside the cores (B1, B6).
   Rejected: running a check step inline in the use case's loop, which holds up the lines and
   outcomes of the tools running beside it; and threads in the engine.
+- **A run starts an entry as it hands it over.** `start_next` is the only way to start an
+  entry, so a caller starts nothing but the first ready entry in the fixed order, and the
+  run knows what is running without being told. Rejected: a list of the ready entries with
+  a separate operation that starts one, which needs an answer for an entry that is not
+  ready (E10); and a run that records only what finished, which leaves each caller to
+  remember what it started.
+- **A skipped entry names every failure behind it, with the whole path to each.** Continual
+  says more where a developer looks for a root cause. The line of a skipped entry gives
+  every failed entry that skips it, each with its reason, and how the entry reaches it, so
+  nobody runs again to meet the second failure, or reads the configuration to see why a
+  failure in one pipeline stopped an entry of another. A skipped entry has no output of
+  its own to pass through, so it is reported when the run ends, once every failure behind
+  it is known. Rejected: naming the first failure only, which hides the others until the
+  next run; and naming every failure without its path, which leaves the developer to work
+  out from the configuration how the entry depends on it.
 - **The job limit is the repository's configuration.** `[continual] jobs` sits beside the
   pipelines it bounds, so a terminal, a git hook, an agent's hook and CI share one limit
   without each repeating a flag, and a repository whose steps must not overlap sets it to 1.
@@ -688,5 +771,4 @@ on that runtime, and maps the verdict to the exit code (A2).
   behaviours it adds to the engine.
 - Whether one `depends_on` may name the same entry, or the same pipeline, twice, as in
   `depends_on = ["fmt", "fmt"]`. The workspace accepts it and keeps both items as written,
-  so whoever walks the graph meets the same dependency twice
-  ([Schedule a run in the engine](../tickets/first-release/2-pipeline/schedule-a-run-in-the-engine.md)).
+  and a run counts such a dependency once.
