@@ -74,6 +74,7 @@ fn config<const COUNT: usize>(steps: [(&str, StepInput); COUNT]) -> ConfigInput 
         jobs: None,
         timeout: None,
         steps: steps.into_iter().map(named).collect(),
+        pipelines: std::collections::BTreeMap::new(),
     }
 }
 

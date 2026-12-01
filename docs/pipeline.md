@@ -117,7 +117,8 @@ depends_on = ["fmt"]
   `required` (by default it is). A step appears at most once in a pipeline.
 - The first entry is the starting entry: it has no `depends_on` and starts the pipeline. Every
   later entry depends on at least one entry above it and never on one below, so the written
-  order is always an order the pipeline can run in, and a cycle cannot be written.
+  order is always an order the pipeline can run in, and a cycle cannot be written. An empty
+  list, `depends_on = []`, is no `depends_on`.
 - A pipeline's own `depends_on` lists the pipelines that must pass before its starting entry
   starts. Only the pipeline that needs another names it; nothing declares what it blocks.
 - A pipeline with no entries, `steps = []`, runs nothing and passes.
@@ -126,14 +127,15 @@ depends_on = ["fmt"]
 Continual reads every configuration before it runs anything. An invalid configuration ends the
 run with exit code 2 and reports each problem as a finding, such as
 `continual.toml:31: entry "test" of pipeline "ci" depends on "lnt", which is not listed above
-it`. The problems it reports are an unknown key or value, a pipeline entry naming an unknown
-step, a step listed twice in one pipeline, a starting entry with `depends_on`, a later entry
-without it, an entry depending on one that is not above it, an unknown pipeline or package in
-a pipeline's `depends_on`, a cycle among pipelines (named in order), a step with both or
-neither of `run` and `checks`, an unclosed quote or a shell operator in a step's `run`,
-`batch` on a step whose `run` has no `{files}`, a timeout that is not a positive duration,
-and a `jobs` below 1. A version that does not match the binary is
-reported alone, before any of these.
+it`. The problems it reports are an unknown key or value, a step or pipeline name that breaks
+the name rule, a pipeline entry naming an unknown step, a step listed twice in one pipeline, a
+starting entry with `depends_on`, a later entry without it, an entry depending on one that is
+not above it, an unknown pipeline or package in a pipeline's `depends_on`, a cycle among
+pipelines (named in order), a step with both or neither of `run` and `checks`, an unclosed
+quote or a shell operator in a step's `run`, `batch` on a step whose `run` has no `{files}`,
+a timeout that is not a positive duration, and a `jobs` below 1. A name that breaks the name
+rule is reported at every line that writes it, where it is defined and wherever it is named.
+A version that does not match the binary is reported alone, before any of these.
 
 ### Commands
 
@@ -448,12 +450,37 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   A `Workspace` is built from configuration input: plain records that hold each item as
   written, with its location, a file and a line. A location and a located value mean the
   same in every core, so those two records, `Location` and `Located<T>`, are the library
-  crate's and not the engine's own. The steps arrive by name, so no name can be given
-  twice, a tool step's `run` as a program and its arguments, and a check step's entries in
-  list order, where a step that lists none has no `checks`. Building reports every problem
-  at once instead of stopping at the first (E9): `jobs` and the configuration's `timeout`
-  first, then the steps in the order of their names. Each problem holds what is wrong and
-  the location of the item that is wrong, and prints as `continual.toml:31: message`.
+  crate's and not the engine's own. The steps and the pipelines arrive by name, so no name
+  can be given twice, a tool step's `run` as a program and its arguments, and a check step's
+  entries in list order, where a step that lists none has no `checks`. A pipeline arrives
+  with its entries in written order. Each `depends_on`, a pipeline's or an entry's, is a
+  list whose items each carry their location, and one that lists none is no `depends_on`.
+  An entry's `required` arrives only when the entry sets it, and the workspace applies the
+  default.
+
+  Building reports every problem at once instead of stopping at the first (E9): `jobs` and
+  the configuration's `timeout` first, then the steps in the order of their names, then
+  the pipelines in the order of theirs, each with its name, its `depends_on` and its entries
+  as written, and last the cycles among pipelines. Each problem holds what is wrong and
+  the location of the item that is wrong, and prints as `continual.toml:31: message`. What
+  is wrong with one item of a `depends_on` is at that item. What is wrong with an entry's
+  step, or with its having or lacking `depends_on`, is at the entry, and the first entry's
+  `depends_on` is one problem, whatever it lists.
+
+  A name is looked up as it is written: an entry's step among the steps the configuration
+  defines, an item of an entry's `depends_on` among the steps of the entries above it, and
+  an item of a pipeline's `depends_on` among the configuration's pipelines. One that is
+  not found is unknown or not above, whatever its text. One that is found and breaks the
+  name rule is a problem at each place it is written, so one reading of the problems
+  lists every line to correct.
+
+  Cycles among pipelines are searched for depth first, the pipelines in the order of their
+  names and each `depends_on` in list order, so one configuration always gives the same
+  problems. Take `build`, which depends on `ci`, and `ci`, which depends on `build`: the
+  search starts at `build`, and the problem is at the item of `ci` that names `build` and
+  reads `cycle among pipelines: "build" depends on "ci", which depends on "build"`. A cycle
+  is reported once, at the item that closes it, and named from the first of its pipelines
+  the search reaches. A pipeline that only leads into a cycle is not named in it.
 - **`pipeline`**: a `Run` plans the pipelines asked for and the pipelines they depend on, then
   works as a state machine: it says which entries are ready, in the fixed order the
   [pipelines](#pipelines) section gives, records each outcome, skips the
@@ -659,3 +686,7 @@ on that runtime, and maps the verdict to the exit code (A2).
   and `timeout`, and no ticket of the
   [pipeline story](../tickets/first-release/2-pipeline/story.md) lists `install` among the
   behaviours it adds to the engine.
+- Whether one `depends_on` may name the same entry, or the same pipeline, twice, as in
+  `depends_on = ["fmt", "fmt"]`. The workspace accepts it and keeps both items as written,
+  so whoever walks the graph meets the same dependency twice
+  ([Schedule a run in the engine](../tickets/first-release/2-pipeline/schedule-a-run-in-the-engine.md)).

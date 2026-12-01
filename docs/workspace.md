@@ -19,9 +19,10 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
   on the library crate's `Name`, so `CheckName::parse` and `str::parse` reject a text that
   breaks the name rule with `NameError`, and a `CheckName` prints as the text it was parsed
   from ([Library crates](#library-crates)).
-- The engine core exposes the step definitions of its `workspace` module: `Workspace::build`
-  turns configuration input into a workspace of valid steps, or reports every problem with
-  its location ([Pipeline](pipeline.md#the-engine-core)).
+- The engine core exposes the step definitions and the pipelines of its `workspace` module:
+  `Workspace::build` turns configuration input into a workspace of valid steps and
+  pipelines, or reports every problem with its location
+  ([Pipeline](pipeline.md#the-engine-core)).
 - The library crate `continual-vocabulary` exposes two plain records: `Location`, a file and
   a line, which prints as `file:line`, and `Located<T>`, a value with the place it is
   written. It also exposes one value object, `Name`, the name rule, with its error type
@@ -35,7 +36,7 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
 
 | Crate | Path | Role |
 | --- | --- | --- |
-| `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions of its `workspace` module, with the configuration input they are built from and the problems they are rejected with. No I/O and no technology dependencies. |
+| `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions and the pipelines of its `workspace` module, with the configuration input they are built from and the problems they are rejected with. No I/O and no technology dependencies. |
 | `continual-registry` | `crates/cores/registry/` | The registry core: domain types and, as they arrive, driven-port traits. No I/O and no technology dependencies. |
 | `continual-vocabulary` | `crates/libraries/vocabulary/` | The library crate: the data several cores mean the same way, so far `Location`, `Located<T>` and `Name`. No I/O and no technology dependencies. |
 | `continual` | `crates/continual/` | The CLI binary. `main.rs` is the composition root and `cli.rs` the driving adapter, built on clap. |
@@ -66,8 +67,8 @@ Continual's rules are split into cores. Each is a crate under `crates/cores/<nam
 holds one unit of logic and depends on no other core. Of the workspace's crates it may use
 only [library crates](#library-crates).
 The registry core is there already and holds `CheckName`, and so is the engine core, which
-holds the step definitions of its `workspace` module. The rest of both and the other cores
-are planned.
+holds the step definitions and the pipelines of its `workspace` module. The rest of both and
+the other cores are planned.
 
 | Core | Path | Holds | Designed in |
 | --- | --- | --- | --- |
@@ -144,8 +145,8 @@ that says why a text is not a name, at its first offending character. Its messag
 kind of name, so whoever reports one says which kind the text was meant to be: for a step
 written as `Fmt`, `NameError` says `name starts with 'F', not a lowercase letter`, and the
 engine's problem reads `invalid step name "Fmt": name starts with 'F', not a lowercase
-letter`. The engine builds `StepName` on `Name` and the registry builds `CheckName` on it.
-Neither core re-exports `Name` or `NameError`, so each has one path
+letter`. The engine builds `StepName` and `PipelineName` on `Name` and the registry builds
+`CheckName` on it. Neither core re-exports `Name` or `NameError`, so each has one path
 ([open questions](#open-questions)).
 
 > Planned: [Run the built-in checks in Continual](../tickets/first-release/3-built-in-checks/story.md)
@@ -176,9 +177,10 @@ The rest of what the cores share arrives in the same crate:
   field on a record or a new variant of an enum is not backwards compatible. Such a change
   arrives as a new item beside the old one, the crates that need it move to it, and the old
   item goes in a planned cleanup, a ticket of its own, once nothing uses it.
-- **Each kind of name stays a type of its own.** The engine's `StepName` and the registry's
-  `CheckName` are each built on `Name`, so the rule and its error have one definition, no
-  core holds a copy of it, and a step name still cannot stand in for a check name.
+- **Each kind of name stays a type of its own.** The engine's `StepName` and `PipelineName`
+  and the registry's `CheckName` are each built on `Name`, so the rule and its error have
+  one definition, no core holds a copy of it, and a step name still cannot stand in for a
+  check name or a pipeline name.
 - **Bridges hand library types on.** A library type crosses a bridge unchanged, as a `String`
   does. A bridge still translates what is each core's own: the inputs and answers of the
   port it implements, error enums, outcomes, a name parsed from text, and settings read from
@@ -344,8 +346,9 @@ configuration.
   `continual_engine::workspace::Location` and `continual_vocabulary::Location`. One type
   under two paths is the cost for which the decision on a library crate's limits rejects
   cores that re-export. `Name` and `NameError` have one path each: the engine's
-  `StepName::parse` and `ProblemKind::InvalidStepName` speak `NameError`, and so does the
-  registry's `CheckName::parse`. Neither core re-exports it, and their tests name
+  `StepName::parse`, `PipelineName::parse`, `ProblemKind::InvalidStepName` and
+  `ProblemKind::InvalidPipelineName` speak `NameError`, and so does the registry's
+  `CheckName::parse`. Neither core re-exports it, and their tests name
   `continual_vocabulary::NameError`. Nothing says yet whether that is the rule for every
   library type: which path an adapter or a new test writes for the two records, whether
   their re-export goes once the engine's tests name the library crate, which is a guarded
