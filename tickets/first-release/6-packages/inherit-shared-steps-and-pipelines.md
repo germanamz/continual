@@ -21,6 +21,15 @@ package's pipeline, all validated in the engine's `Workspace`.
 [Pipeline: packages](../../../docs/pipeline.md#packages) and the `workspace` module in
 [Pipeline: the engine core](../../../docs/pipeline.md#the-engine-core).
 
+## Carried over
+
+- The engine looks an item of a pipeline's `depends_on` up as it is written, among the
+  pipelines of the one configuration, and reports one it does not find as
+  `ProblemKind::UnknownPipeline`. So `shared:build` is an unknown pipeline until this task
+  reads it as a package and a pipeline. The search for cycles
+  (`crates/cores/engine/src/workspace/cycle.rs`) follows the same text, and its problem,
+  `ProblemKind::PipelineCycle`, names pipelines without their packages.
+
 ## Behaviours to test
 
 - Every package has every shared step and pipeline; one the package defines under the same

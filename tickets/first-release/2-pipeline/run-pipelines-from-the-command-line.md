@@ -22,6 +22,12 @@ adapters into the engine core.
 [output and exit codes](../../../docs/pipeline.md#output-and-exit-codes) and
 [composition root](../../../docs/pipeline.md#composition-root).
 
+## Carried over
+
+- A `Workspace` finds a pipeline by its name (`Workspace::pipeline`) and has no way to list
+  its pipelines. Listing the pipelines that exist for an unknown one needs that from the
+  engine, unless an earlier task has added it.
+
 ## Behaviours to test
 
 - Run against fixture repositories, the real binary runs the pipelines asked for and the

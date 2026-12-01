@@ -23,6 +23,22 @@ The `pipeline` module in [Pipeline: the engine core](../../../docs/pipeline.md#t
 [pipelines](../../../docs/pipeline.md#pipelines) and the exit-code table in
 [output and exit codes](../../../docs/pipeline.md#output-and-exit-codes).
 
+## Carried over
+
+- A run plans from `Workspace::pipeline`, `Pipeline::depends_on` and `Pipeline::entries`
+  (`crates/cores/engine/src/workspace/pipeline.rs`). An entry names the entries it waits for
+  by the names of their steps and a pipeline names the pipelines it waits for by their
+  names, and the workspace has already checked both, so the run checks no graph.
+- One `depends_on` may name the same entry, or the same pipeline, twice, and the workspace
+  keeps both items as written. Whether that is a problem is open in
+  [Pipeline: open questions](../../../docs/pipeline.md#open-questions); until it is settled,
+  a run counts such a dependency once.
+- What planning answers for a pipeline asked for that the workspace does not hold is this
+  task's to say. A `Workspace` finds a pipeline by its name and lists none.
+- The `pipeline` module that holds `Run` is new. The file
+  `crates/cores/engine/src/workspace/pipeline.rs` is a private part of the `workspace`
+  module, which holds the `Pipeline` type, and is not that module.
+
 ## Behaviours to test
 
 - A run includes the pipelines asked for and every pipeline they depend on, and nothing else.

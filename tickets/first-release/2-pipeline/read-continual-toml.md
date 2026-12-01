@@ -31,6 +31,12 @@ or value at its line.
   the first to read the key, and the engine's `StepInput` has no place for it yet.
 - `jobs` reaches the engine as the signed number the file holds, and the engine rejects one
   below 1. The adapter passes a negative `jobs` on and does not judge it.
+- A pipeline reaches the engine as `PipelineInput` and an entry as `EntryInput`
+  (`crates/cores/engine/src/workspace/input.rs`): the location of each pipeline and of each
+  entry, every item of a `depends_on` with a location of its own, an absent `depends_on` and
+  an empty one both as an empty list, and `required` only when the entry sets it. The engine
+  applies the default of `required` and judges the names and the graph, so the adapter
+  passes these on and judges none of them.
 - `Location` and `Located<T>` are `continual-vocabulary`'s, and the engine re-exports them.
   This adapter is the first crate outside the engine to build one, and which of the two
   paths it names them by is open in

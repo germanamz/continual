@@ -1,6 +1,9 @@
 //! The workspace: what a repository's `continual.toml` declares, checked as it is built.
 
+mod cycle;
 mod input;
+mod pipeline;
+mod pipeline_name;
 mod problem;
 mod step;
 mod step_name;
@@ -10,24 +13,29 @@ use core::time::Duration;
 use std::collections::BTreeMap;
 
 pub use continual_vocabulary::{Located, Location};
-pub use input::{ConfigInput, StepInput};
+pub use input::{ConfigInput, EntryInput, PipelineInput, StepInput};
+pub use pipeline::{Pipeline, PipelineEntry};
+pub use pipeline_name::PipelineName;
 pub use problem::{Problem, ProblemKind};
 pub use step::{CheckEntry, Command, Step, StepKind};
 pub use step_name::StepName;
 
+use pipeline::build_pipelines;
 use step::positive_timeout;
 
 /// How long a step may run when neither it nor its configuration sets a `timeout`.
 const DEFAULT_TIMEOUT: Duration = Duration::from_mins(30);
 
-/// The steps a repository declares, each one valid, and the job limit it sets.
+/// The steps and the pipelines a repository declares, each one valid, and the job limit
+/// it sets.
 ///
 /// Build one with [`Workspace::build`], which rejects a configuration that holds a
-/// problem, so a workspace never holds a malformed step.
+/// problem, so a workspace never holds a malformed step or a pipeline that cannot run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Workspace {
     job_limit: Option<NonZeroUsize>,
     steps: Vec<Step>,
+    pipelines: Vec<Pipeline>,
 }
 
 impl Workspace {
@@ -45,7 +53,23 @@ impl Workspace {
     /// each with its invalid name ([`ProblemKind::InvalidStepName`]), its having both
     /// or neither of `run` and `checks` ([`ProblemKind::BothRunAndChecks`],
     /// [`ProblemKind::NeitherRunNorChecks`]) and its `timeout` of zero.
+    ///
+    /// The pipelines follow in the order of their names, each with its invalid name
+    /// ([`ProblemKind::InvalidPipelineName`]), then the items of its `depends_on` that
+    /// name no pipeline ([`ProblemKind::UnknownPipeline`]), then its entries in
+    /// written order. An entry comes with the step it names when no step is defined
+    /// under that name ([`ProblemKind::UnknownStep`]) or an entry above lists it
+    /// ([`ProblemKind::StepListedTwice`]), then with its `depends_on`: one on the
+    /// first entry ([`ProblemKind::StartingEntryWithDependsOn`]), none on a later
+    /// entry ([`ProblemKind::LaterEntryWithoutDependsOn`]), and each item that names
+    /// no entry above ([`ProblemKind::DependencyNotAbove`]). The cycles among
+    /// pipelines come last ([`ProblemKind::PipelineCycle`]).
+    ///
+    /// A name that breaks the name rule is a problem wherever it is written: where
+    /// its step or pipeline is defined, and at each entry or `depends_on` item that
+    /// names it.
     pub fn build(config: ConfigInput) -> Result<Self, Vec<Problem>> {
+        let pipelines = build_pipelines(&config);
         let job_limit = config.jobs.map(job_limit).transpose();
         let timeout = config.timeout.map(positive_timeout).transpose();
         let default_timeout = match &timeout {
@@ -53,11 +77,19 @@ impl Workspace {
             Ok(None) | Err(_) => DEFAULT_TIMEOUT,
         };
         let (steps, step_problems) = build_steps(config.steps, default_timeout);
-        match (job_limit, timeout) {
-            (Ok(job_limit), Ok(_)) if step_problems.is_empty() => Ok(Self { job_limit, steps }),
-            (job_limit, timeout) => {
+        match (job_limit, timeout, pipelines) {
+            (Ok(job_limit), Ok(_), Ok(pipelines)) if step_problems.is_empty() => Ok(Self {
+                job_limit,
+                steps,
+                pipelines,
+            }),
+            (job_limit, timeout, pipelines) => {
                 let problems = job_limit.err().into_iter().chain(timeout.err());
-                Err(problems.chain(step_problems).collect())
+                let pipeline_problems = pipelines.err().unwrap_or_default();
+                Err(problems
+                    .chain(step_problems)
+                    .chain(pipeline_problems)
+                    .collect())
             }
         }
     }
@@ -66,6 +98,14 @@ impl Workspace {
     #[must_use]
     pub fn step(&self, name: &str) -> Option<&Step> {
         self.steps.iter().find(|step| step.name().as_str() == name)
+    }
+
+    /// The pipeline defined under `name`, or `None` when the workspace has no such
+    /// pipeline.
+    #[must_use]
+    pub fn pipeline(&self, name: &str) -> Option<&Pipeline> {
+        let mut pipelines = self.pipelines.iter();
+        pipelines.find(|pipeline| pipeline.name().as_str() == name)
     }
 
     /// How many entries may run at once, or `None` when the configuration sets no

@@ -27,6 +27,14 @@ a log of what a session did.
   finds one of them wrong stops and reports it, and need not take it for the contributor's
   own choice.
 
+## The engine's configuration input
+
+- A new field on a record of the configuration input (`ConfigInput`, `StepInput`,
+  `PipelineInput`, `EntryInput`) stops every test that builds the record field by field
+  from compiling, and editing those tests is a guarded change (G5): ask the contributor
+  before the edit. For `ConfigInput.pipelines` they chose one added line at each site over
+  a `Default` for the record.
+
 ## Tickets and Tusk
 
 - After `tusk_edge_add`, check that the edge is in the ticket file's frontmatter.

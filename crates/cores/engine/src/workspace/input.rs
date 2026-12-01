@@ -19,6 +19,8 @@ pub struct ConfigInput {
     pub timeout: Option<Located<Duration>>,
     /// `[steps.<name>]`: each step under the name it is written with.
     pub steps: BTreeMap<String, StepInput>,
+    /// `[pipelines.<name>]`: each pipeline under the name it is written with.
+    pub pipelines: BTreeMap<String, PipelineInput>,
 }
 
 /// One step as written, unchecked.
@@ -33,4 +35,31 @@ pub struct StepInput {
     pub checks: Vec<CheckEntry>,
     /// `timeout`: how long the step may run, when the step says.
     pub timeout: Option<Located<Duration>>,
+}
+
+/// One pipeline as written, unchecked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PipelineInput {
+    /// Where the pipeline is defined.
+    pub location: Location,
+    /// `depends_on`: the pipelines that must pass before this one starts, each as it is
+    /// written, in list order; empty when the pipeline lists none.
+    pub depends_on: Vec<Located<String>>,
+    /// `[[pipelines.<name>.steps]]`: the pipeline's entries in the order written.
+    pub entries: Vec<EntryInput>,
+}
+
+/// One pipeline entry as written, unchecked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryInput {
+    /// Where the entry is written.
+    pub location: Location,
+    /// `step`: the name of the step the entry runs, as written.
+    pub step: String,
+    /// `depends_on`: the entries above this one that it waits for, each by the name of
+    /// its step as written, in list order; empty when the entry lists none.
+    pub depends_on: Vec<Located<String>>,
+    /// `required`: whether the entry's failure skips what depends on it, when the
+    /// entry says.
+    pub required: Option<bool>,
 }
