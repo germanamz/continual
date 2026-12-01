@@ -51,6 +51,8 @@ Work that is dropped loses its ticket and its planned markers in the same change
 - Through Tusk, the status moves from `pending` to `active` and from `active` to `completed`.
   It can go back from `active` to `pending`, and a `completed` ticket can be reopened as
   `pending`. Tusk refuses any other move.
+- A story is completed when all its tasks are completed, and an epic when all its stories
+  are. The pull request that completes the last one completes its parent too.
 - A child ticket names its parent with `parent`, and `blocks` orders tickets that depend on
   each other. Tusk refuses cycles in both.
 - Every ticket with no children is a task with `points` of 1, 2 or 3. Work estimated at 5 or
@@ -225,6 +227,13 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   high. Rejected: one ticket per feature, which makes pull requests too large to review
   closely; estimates in hours, which vary with who or which agent does the work; and points on
   stories, which drift from the sum of their tasks.
+- **A parent ticket closes with its last child.** A story is the sum of its tasks and an epic
+  of its stories, so neither has work of its own left once they are completed. Suppose a
+  story's planned marker stands over a part that tasks of two other stories will build: the
+  story's own tasks can all be completed while that part is still unbuilt. The marker then
+  names the tickets that will build the part, and the story closes. Rejected: keeping a
+  parent open until every marker that names it is gone, which leaves a story open on the work
+  of other stories.
 - **The review gate lives in hooks as well as in prose**, so it holds when an agent forgets the
   rule. Waves keep it to one question per contributor message.
 - **What sessions hand on lives in the vault, in one short note.** Each task gets a session of
