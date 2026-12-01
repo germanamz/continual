@@ -24,6 +24,17 @@ a step whose filtered files are empty, so a tool sees exactly the files the mome
 [Pipeline: placeholders](../../../docs/pipeline.md#placeholders) and the `events` module in
 [Pipeline: the engine core](../../../docs/pipeline.md#the-engine-core).
 
+## Carried over
+
+- A run has no outcome yet for an entry that is skipped for having no matching files. Every
+  `Outcome` but `Passed` counts as failed
+  (`crates/cores/engine/src/pipeline/outcome.rs`), and the entries a `Verdict` lists as
+  skipped are those a failure skipped. This task adds the outcome that counts as finished
+  without failing: the entries that wait for it start, its pipeline can still pass, and a
+  run with no failed entry still passes.
+- `Outcome::MissingProgram` is the one outcome that could not run so far. A step whose files
+  do not fit the command line needs one of its own.
+
 ## Behaviours to test
 
 - `{files}` becomes one word per event file, relative to the step's package directory, in a

@@ -39,6 +39,10 @@ row and the `toml-config` note in
   ([Workspace: library crates](../../../docs/workspace.md#library-crates)). If
   `continual-vocabulary` does not hold it yet, this task declares it there, which is a guarded
   change (H8).
+- A run's `Outcome` (`crates/cores/engine/src/pipeline/outcome.rs`) holds how a tool step
+  ended: passed, failed, killed, timed out or missing program. A check step that reported
+  findings, and one that could not run, have no outcome yet. `MissingProgram` is the one
+  outcome that makes a run's verdict `CouldNotRun` so far.
 
 ## Behaviours to test
 
