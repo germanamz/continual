@@ -27,9 +27,10 @@ a log of what a session did.
   for what the task that built `ToolRunner` decided in
   [Pipeline: decisions](docs/pipeline.md#decisions): the request to stop as a future, a
   tool's future taking the function its lines go to, a line keeping its line feed, and a
-  run asked to stop before it ended being interrupted whatever its entries add up to. A
-  task that finds one of them wrong stops and reports it, and need not take it for the
-  contributor's own choice.
+  run asked to stop before it ended being interrupted whatever its entries add up to. And
+  for what the task that named the failures behind a skipped entry decided there: the
+  order of what skips an entry. A task that finds one of them wrong stops and reports it,
+  and need not take it for the contributor's own choice.
 
 ## The engine's configuration input
 

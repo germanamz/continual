@@ -5,13 +5,16 @@ use crate::workspace::{Pipeline, PipelineEntry, PipelineName, StepName};
 
 use super::entry::RunEntry;
 use super::outcome::Outcome;
+use super::skip::Failure;
 
 /// A pipeline of a run: its entries in written order and the pipelines of the run it
 /// depends on.
 #[derive(Debug)]
 pub(super) struct PlannedPipeline {
-    /// The places, in the run's order, of the pipelines this one depends on. Each is
-    /// before this pipeline's own.
+    name: PipelineName,
+    /// The places, in the run's order, of the pipelines this one depends on, each once
+    /// and in the order its `depends_on` lists them. Each is before this pipeline's
+    /// own.
     depends_on: Vec<usize>,
     entries: Vec<PlannedEntry>,
 }
@@ -26,15 +29,26 @@ impl PlannedPipeline {
         let place_above = |name: &StepName| entries.iter().position(|above| above.step() == name);
         let planned = |entry: &PipelineEntry| PlannedEntry {
             entry: RunEntry::new(pipeline.name().clone(), entry.step().clone()),
-            depends_on: entry.depends_on().iter().filter_map(place_above).collect(),
+            depends_on: each_once(entry.depends_on().iter().filter_map(place_above)),
             required: entry.is_required(),
             progress: Progress::NotStarted,
         };
         let depended_on = pipeline.depends_on().iter();
         Self {
-            depends_on: depended_on.filter_map(place_in_run).collect(),
+            name: pipeline.name().clone(),
+            depends_on: each_once(depended_on.filter_map(place_in_run)),
             entries: entries.iter().map(planned).collect(),
         }
+    }
+
+    /// The pipeline's name.
+    pub(super) fn name(&self) -> &PipelineName {
+        &self.name
+    }
+
+    /// The places, in the run's order, of the pipelines this one depends on, each once.
+    pub(super) fn depends_on(&self) -> &[usize] {
+        &self.depends_on
     }
 
     /// The pipeline's entries in written order.
@@ -70,8 +84,9 @@ impl PlannedPipeline {
 #[derive(Debug)]
 pub(super) struct PlannedEntry {
     entry: RunEntry,
-    /// The places, in its pipeline's written order, of the entries this one waits for.
-    /// Each is above this entry's own.
+    /// The places, in its pipeline's written order, of the entries this one waits for,
+    /// each once and in the order its `depends_on` lists them. Each is above this
+    /// entry's own.
     depends_on: Vec<usize>,
     required: bool,
     progress: Progress,
@@ -81,6 +96,24 @@ impl PlannedEntry {
     /// The entry as the run hands it over.
     pub(super) fn entry(&self) -> &RunEntry {
         &self.entry
+    }
+
+    /// The places, in its pipeline's written order, of the entries this one waits for,
+    /// each once.
+    pub(super) fn depends_on(&self) -> &[usize] {
+        &self.depends_on
+    }
+
+    /// The entry's failure when it skips what waits for it: the entry is required and
+    /// it has failed.
+    pub(super) fn failure_that_skips(&self) -> Option<Failure> {
+        match self.progress {
+            Progress::Ended(outcome) if self.required && outcome.has_failed() => Some(Failure {
+                entry: self.entry.clone(),
+                outcome,
+            }),
+            Progress::NotStarted | Progress::Running | Progress::Ended(_) => None,
+        }
     }
 
     /// Whether the entry has started and has not ended.
@@ -203,6 +236,18 @@ pub(super) fn standings(pipelines: &[PlannedPipeline]) -> Vec<Standing> {
     }
     let entries = surveyed.into_iter().flat_map(|pipeline| pipeline.entries);
     entries.collect()
+}
+
+/// The places `places` holds, in their order, each once however often it is there: a
+/// run counts what a `depends_on` names twice once.
+fn each_once(places: impl Iterator<Item = usize>) -> Vec<usize> {
+    let mut once = Vec::new();
+    for place in places {
+        if !once.contains(&place) {
+            once.push(place);
+        }
+    }
+    once
 }
 
 /// How far an entry of a run has come.
