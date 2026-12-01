@@ -1,15 +1,19 @@
 //! The pipeline: a run of the pipelines asked for, as a state machine that says which
 //! entry may start next, records how each one ends and gives the verdict.
 
+mod drive;
 mod entry;
 mod outcome;
 mod plan;
 mod standing;
+mod tool_runner;
 mod verdict;
 
+pub use drive::{DriveError, RunDriver, RunRequest};
 pub use entry::RunEntry;
 pub use outcome::Outcome;
 pub use plan::PlanError;
+pub use tool_runner::{Invocation, OutputLine, OutputStream, RunningTool, ToolRunner};
 pub use verdict::{Verdict, VerdictKind};
 
 use crate::workspace::Workspace;
@@ -37,12 +41,19 @@ use standing::{PlannedEntry, PlannedPipeline, Standing, standings};
 /// without skipping what waits for it. Either way its pipeline can pass no more, so
 /// every pipeline that depends on that one is skipped with all its entries, and so on
 /// through the pipelines that depend on those. A skipped entry never starts.
+///
+/// A run can be asked to stop with [`Run::stop`] before it has ended. Every entry
+/// that has not started is then skipped, the entries that are running end as whoever
+/// drives the run records them, and the run is interrupted, whatever its entries add
+/// up to.
 #[derive(Debug)]
 pub struct Run {
     /// The run's pipelines in the run's order.
     pipelines: Vec<PlannedPipeline>,
     /// The entries that have failed, in the order they failed, each with how it ended.
     failed: Vec<(RunEntry, Outcome)>,
+    /// Whether the run was asked to stop before it had ended.
+    is_stopped: bool,
 }
 
 impl Run {
@@ -62,15 +73,24 @@ impl Run {
         Ok(Self {
             pipelines: planned.collect(),
             failed: Vec::new(),
+            is_stopped: false,
         })
+    }
+
+    /// The run's entries in the run's order, whatever has become of each.
+    pub fn entries(&self) -> impl Iterator<Item = &RunEntry> {
+        let pipelines = self.pipelines.iter();
+        let entries = pipelines.flat_map(PlannedPipeline::entries);
+        entries.map(PlannedEntry::entry)
     }
 
     /// Starts the first ready entry in the run's order and hands it over, or hands
     /// over `None` when no entry is ready. An entry handed over is running until
-    /// [`Run::record`] is told how it ended.
+    /// [`Run::record`] is told how it ended. No entry is ready once the run is asked
+    /// to stop.
     #[must_use]
     pub fn start_next(&mut self) -> Option<RunEntry> {
-        let standings = standings(&self.pipelines);
+        let standings = self.standings();
         let mut entries = self.entries_mut().zip(standings);
         let (ready, _) = entries.find(|(_, standing)| *standing == Standing::Ready)?;
         ready.start();
@@ -96,11 +116,21 @@ impl Run {
         }
     }
 
+    /// Asks the run to stop: every entry that has not started is skipped, so none
+    /// starts any more, and the run is interrupted. The entries that are running go
+    /// on until [`Run::record`] is told how each ended, and the run has ended once it
+    /// has. Asking a run that has ended changes nothing, and so does asking twice.
+    pub fn stop(&mut self) {
+        if self.verdict().is_none() {
+            self.is_stopped = true;
+        }
+    }
+
     /// The verdict of the run once it has ended: every entry has ended or is skipped.
     /// `None` while an entry is running or has yet to start.
     #[must_use]
     pub fn verdict(&self) -> Option<Verdict> {
-        let standings = standings(&self.pipelines);
+        let standings = self.standings();
         if !standings.iter().all(|standing| standing.is_settled()) {
             return None;
         }
@@ -109,7 +139,22 @@ impl Run {
         let entries = entries.zip(standings);
         let skipped = entries.filter(|(_, standing)| *standing == Standing::Skipped);
         let skipped = skipped.map(|(planned, _)| planned.entry().clone());
-        Some(Verdict::new(&self.failed, skipped.collect()))
+        let skipped = skipped.collect();
+        Some(if self.is_stopped {
+            Verdict::interrupted(&self.failed, skipped)
+        } else {
+            Verdict::new(&self.failed, skipped)
+        })
+    }
+
+    /// Where each entry of the run stands, in the run's order.
+    fn standings(&self) -> Vec<Standing> {
+        let standings = standings(&self.pipelines);
+        if !self.is_stopped {
+            return standings;
+        }
+        let standings = standings.into_iter();
+        standings.map(Standing::once_the_run_is_stopped).collect()
     }
 
     /// The run's entries in the run's order, to start or to end one of them.

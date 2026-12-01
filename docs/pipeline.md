@@ -149,7 +149,9 @@ configuration error that names it, so it never reaches the tool as an argument. 
 Continual's environment.
 
 A step whose program is not on the `PATH` could not run. Continual says which program is
-missing and prints the step's `install` command, or says that the step has none.
+missing and prints the step's `install` command, or says that the step has none. A step
+whose program is found and cannot be launched all the same, as when the program may not be
+executed, could not run either, and Continual says why.
 
 ### Timeouts
 
@@ -166,10 +168,12 @@ gives up, so every step runs with a time limit, a tool step and a check step ali
   tool's job object on Windows).
 - The step then fails with `timed out after 20m`, and it counts as failed for `required`, so a
   timed-out required entry skips its downstream like any other failure.
-- Interrupting Continual (Ctrl-C) stops every running tool the same way, skips the entries not
-  started, reports the outcome of every finished one, and exits with code 130. So does telling
-  it to stop (`SIGTERM` or `SIGHUP` on Unix, closing its console on Windows), as a cancelled CI
-  job or a harness that gives up on a hook does, so no tool outlives Continual.
+- Interrupting Continual (Ctrl-C) stops every running tool and every process it started: it
+  asks them to stop as a timeout does, and kills whatever is left after 2 seconds, not 10,
+  since whoever interrupted is waiting. It skips the entries not started, reports the
+  outcome of every finished one, and exits with code 130. So does telling it to stop
+  (`SIGTERM` or `SIGHUP` on Unix, closing its console on Windows), as a cancelled CI job or
+  a harness that gives up on a hook does, so no tool outlives Continual.
 - A check step runs inside Continual, so there is no process to stop. When it runs past its
   timeout, Continual stops waiting for its checks and the step fails with
   `timed out after 20m`, like a tool step.
@@ -524,11 +528,17 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   every such name once, in the order asked. An entry of a run is a pipeline's name with a
   step's name, so a step that two pipelines list is two entries.
 
-  A run has three operations. `start_next` starts the first ready entry in the fixed order
+  A run has four operations. `start_next` starts the first ready entry in the fixed order
   and hands it over, so whoever drives the run asks again for as long as a job is free and
-  an entry is ready. `record` takes how a running entry ended, its outcome. `verdict`
-  answers once every entry has ended or is skipped, and not before. Recording an outcome
-  for an entry that is not running is a bug in the caller, and it panics (E3).
+  an entry is ready. `record` takes how a running entry ended, its outcome. `stop` asks the
+  run to stop. `verdict` answers once every entry has ended or is skipped, and not before.
+  Recording an outcome for an entry that is not running is a bug in the caller, and it
+  panics (E3). A run also lists its entries in its order, whatever has become of each.
+
+  A run that is asked to stop skips every entry that has not started, at once, so
+  `start_next` hands over no more. The entries that are running go on until their outcomes
+  are recorded, each as it ended, and then the run has ended. Asking a run that has ended
+  changes nothing.
 
   An entry is ready once every entry it waits for has ended and every pipeline its own
   depends on has passed. An entry is skipped as soon as the failure that skips it is
@@ -536,13 +546,16 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   pipeline that depends on one that can pass no more, because it failed or was skipped
   itself.
 
-  An outcome is passed, failed, killed, timed out or missing program. All but the first
-  count as failed. A step whose program is missing could not run, and the others did run.
+  An outcome is passed, failed, killed, timed out, missing program or not launched. All
+  but the first count as failed. A step whose program is missing could not run, and
+  neither could one whose program was found and whose command was not launched all the
+  same. The others did run.
   The verdict holds the failed entries in the order they failed, the skipped entries in the
-  run's order, and which of three kinds it is, the first three rows of the table in
-  [output and exit codes](#output-and-exit-codes): passed when no entry failed, failed
-  when every failed entry did run, and could not run otherwise. The verdict holds no exit
-  code, since the command line maps its kind to one (E7).
+  run's order, and which of four kinds it is, the rows of the table in
+  [output and exit codes](#output-and-exit-codes): interrupted when the run was asked to
+  stop before it had ended, whatever its entries add up to, and otherwise passed when no
+  entry failed, failed when every failed entry did run, and could not run when one did
+  not. The verdict holds no exit code, since the command line maps its kind to one (E7).
 
   > Planned: [Name the failures behind each skipped entry](../tickets/first-release/2-pipeline/name-the-failures-behind-each-skipped-entry.md)
 
@@ -554,24 +567,57 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   failed entry, and each failed entry comes with its outcome. A failure can join the
   failures behind an entry that is skipped already, so they are complete only in the
   verdict, and a report prints them as the lines of the skipped entries
-  ([output and exit codes](#output-and-exit-codes)).
+  ([output and exit codes](#output-and-exit-codes)). An entry that only a request to stop
+  skipped has no failure behind it.
 - **`events`**: maps an event to its pipelines, routes the event's files to the packages that
   contain them, filters them with each step's `files`, and expands placeholders. It measures
   each expanded command against the platform's command-line limit, a value the composition
   root passes in: a command that does not fit makes its step could-not-run, or is split into
   batches when the step sets `batch`.
 
-The use case loads the workspace, plans the run, and then drives it as futures. Each entry it
-starts is one future: a tool entry's comes from `ToolRunner` and a check entry's from
-`CheckRunner`. The use case keeps as many of them running as the job limit allows, started in
-the order the `Run` gives, passes each output line to `Report` as it arrives, records each
-outcome when its future ends and starts what that makes ready, until nothing is running or
-ready. Each path from a pipeline's starting entry to its last one therefore advances on its
-own, and a check entry holds up neither the lines and outcomes of the tools running beside it
-nor a request to stop. A check entry's future is raced against its step's time limit, a
-future the `Timer` port hands over: when the limit ends first, the use case drops the entry's
-future and records the step as timed out. The engine knows no check: a check entry is a name
-and settings that it passes on.
+The use case that drives a run is `RunDriver`, in the `pipeline` module. The composition
+root builds it with `ToolRunner` and with the job limit of a workspace that sets no `jobs`,
+the number of CPUs. It is asked with a workspace, the names of the pipelines asked for, the
+directory the workspace's steps run in and a request to stop. That directory is the
+configuration's to give, since a step runs where its package is: the root where the root
+`continual.toml` is, and a package in the directory `[workspace] packages` registers it
+under ([packages](#packages)). So it comes with the configuration input once `ConfigSource`
+reads one, and until then the caller passes it beside the workspace. The use case plans
+the run and then drives it as futures. Each entry it starts is one future, which
+`ToolRunner` hands over for the command of the entry's step, that directory and the step's
+time limit. The use case keeps as many of them running as the job limit allows,
+started in the order the `Run` gives, hands each output line on as it arrives, with the
+entry that wrote it and its stream, records each outcome when its future ends and starts
+what that makes ready, until nothing is running or ready. Each path from a pipeline's
+starting entry to its last one therefore advances on its own. Entries whose futures end
+together are recorded in the order they started.
+
+The request to stop is a future of the caller's, which ends once Continual is interrupted
+or told to stop, and never otherwise. The use case waits on it beside the entries' futures,
+so a request is heard while tools run. Once it ends, the use case asks `ToolRunner` to stop
+every running command and the `Run` to stop, records the outcome of each of those commands
+as its future ends, and returns the interrupted verdict. A request that is there before the
+first entry starts lets none start.
+
+> Planned: [Report a run through the Report port](../tickets/first-release/2-pipeline/report-a-run-through-the-report-port.md)
+
+The use case passes each output line to `Report` as it arrives, tells it why each failed
+entry failed, and gives it the verdict. Until then it hands each line to a function its
+caller passes.
+
+> Planned: [Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md)
+
+A check entry is one future too, which comes from `CheckRunner`, and it holds up neither
+the lines and outcomes of the tools running beside it nor a request to stop. The engine
+knows no check: a check entry is a name and settings that it passes on. Until then the use
+case refuses a run that holds a check step before anything runs, with an error that names
+each such entry.
+
+> Planned: [Limit a check step's time](../tickets/first-release/3-built-in-checks/limit-a-check-steps-time.md)
+
+A check entry's future is raced against its step's time limit, a future the `Timer` port
+hands over: when the limit ends first, the use case drops the entry's future and records
+the step as timed out.
 
 The engine uses the language's own futures and nothing else. It holds no thread and depends
 on no runtime (B1, B6): the composition root builds the runtime that executes a run's
@@ -610,6 +656,16 @@ bridge:
 | `ChangeHistory` | The staged files and the files with uncommitted changes, for events; and each `continual.toml` at the merge base with a revision, with its text, for the configuration at the base revision | `crates/adapters/git` ([Built-in checks](built-in-checks.md#ports-and-adapters)) |
 | `Report` | Pass a step's output line through, show why a step failed, show the verdict | `crates/adapters/terminal` |
 
+- `ToolRunner` is declared in the engine's `pipeline` module, with its contract suite and
+  its fake in the engine's `testing` module. It is asked for one command at a time, as an
+  invocation: the command, its directory and its time limit. The future it hands over
+  gives each line to a function of whoever asked and ends with the entry's outcome: passed,
+  failed, killed, timed out, missing program or not launched. A line is the bytes the
+  command wrote, its line feed included, so only the last line of a stream can lack one.
+  The suite runs commands that whoever runs it supplies, a script for the fake and a real
+  program for an adapter, each of which behaves in one stated way, such as writing two
+  lines and exiting with code 0. A batched step's commands are not asked for yet
+  ([placeholders](#placeholders)).
 - `toml-config` walks up from the directory it is given to the nearest `continual.toml`, and on
   to the root when that one is a package configuration. It owns the serde DTOs (M1, M4),
   rejects unknown keys and wrong types with their line numbers (V1), and splits `run` into
@@ -623,12 +679,14 @@ bridge:
   values too. Whether the graphs are valid is decided in the engine.
 - `process` launches tools with `std::process`, one thread per running tool, reads each
   stream line by line as the tool writes it, ends the command's future when the tool does, and
-  reports a program that is not found as its own error so the engine can print the install
-  command. It enforces each command's time limit
+  reports a program that is not found as an outcome of its own, missing program, so the
+  engine can print the install command, and every other failure to launch a command as not
+  launched. It enforces each command's time limit
   (A3): it starts every tool in a process group of its own, and on Windows in a job object as
   well, so stopping a tool stops everything the tool started, and it measures the time
   itself, so the engine needs no clock. The composition root turns Ctrl-C, and a signal that
-  tells Continual to stop, into a request to stop every running command.
+  tells Continual to stop, into a request to stop every running command, on which the
+  adapter waits 2 seconds, and not the 10 of a time limit, before it kills what is left.
 - `terminal` writes to the outputs the composition root gives it: standard output and error for
   the CLI, or buffers that the harness adapter returns as the hook's response
   ([Harness](harness.md#design)). It adds the step prefix when the run holds more than one
@@ -714,6 +772,40 @@ on that runtime, and maps the verdict to the exit code (A2).
   a separate operation that starts one, which needs an answer for an entry that is not
   ready (E10); and a run that records only what finished, which leaves each caller to
   remember what it started.
+- **A run is asked to stop through a future, and its verdict says it was.** A request to
+  stop must be heard while tools run, and the engine has only the language's futures to
+  wait on, so the request is one more future beside the entries'. The `Run` then skips
+  what has not started, and the verdict is interrupted whatever the stopped tools add up
+  to, so the command line exits with 130 and not with the code of a failed step. Rejected:
+  the composition root stopping the tools by itself, which leaves the run to take the
+  killed tools for failed steps and to go on with the entries that do not wait for them;
+  and a flag the use case reads when an outcome arrives, which is not heard before a tool
+  ends.
+- **A request to stop kills what is left after 2 seconds.** Whoever asks Continual to stop
+  is waiting for it: a person at a terminal, a harness that gave up on a hook, or a
+  cancelled CI job, which kills Continual itself a few seconds later, and a tool that
+  outlived Continual would run on unwatched. A tool that stops when it is asked still ends
+  by itself, well within that time. A timeout keeps its 10 seconds: the step has run for
+  its whole limit by then, and 10 seconds more change little. Rejected: killing at once,
+  which leaves a tool no chance to clean up after itself; and the 10 seconds of a timeout,
+  which a cancelled CI job does not grant.
+- **A command that cannot be launched could not run, whatever the reason.** A missing
+  program has an outcome of its own, since Continual prints the step's install command for
+  it. Every other failure to launch, such as a directory that is not there or a program
+  that may not be executed, is one more outcome, not launched. Both make the run
+  could-not-run, with exit code 2, since no tool ran to be judged. Rejected: counting such
+  a step as failed, like a tool that exits with a non-zero code, which exits with 1 as if
+  the tool had run; and a panic in the adapter, which ends Continual without stopping the
+  tools that run beside it.
+- **A tool's future takes the function its lines go to.** The language's futures end with
+  one value, so the lines of a running tool cannot be what its future ends with. The
+  function is called as each line ends, while the future is polled, and the outcome is all
+  the future ends with. Rejected: a stream of lines and an outcome, which needs a type of
+  its own or a dependency for what the standard library does not hold (B1); and the lines
+  gathered and handed over with the outcome, which hides a long step's progress.
+- **A line keeps its line feed.** A run of a single entry passes a tool's output through
+  bare, byte for byte, and that includes whether the last line ended. Rejected: lines
+  without their line feed, which lose that, so that every report would have to guess it.
 - **A skipped entry names every failure behind it, with the whole path to each.** Continual
   says more where a developer looks for a root cause. The line of a skipped entry gives
   every failed entry that skips it, each with its reason, and how the entry reaches it, so

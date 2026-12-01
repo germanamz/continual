@@ -6,4 +6,6 @@
 //! `continual.toml` and launching tools live in adapters.
 
 pub mod pipeline;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod workspace;

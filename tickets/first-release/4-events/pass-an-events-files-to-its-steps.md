@@ -32,8 +32,9 @@ a step whose filtered files are empty, so a tool sees exactly the files the mome
   skipped are those a failure skipped. This task adds the outcome that counts as finished
   without failing: the entries that wait for it start, its pipeline can still pass, and a
   run with no failed entry still passes.
-- `Outcome::MissingProgram` is the one outcome that could not run so far. A step whose files
-  do not fit the command line needs one of its own.
+- `Outcome::MissingProgram` and `Outcome::NotLaunched` are the outcomes that could not run
+  so far, and both are a command that could not be launched. A step whose files do not fit
+  the command line needs one of its own.
 
 ## Behaviours to test
 

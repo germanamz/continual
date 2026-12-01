@@ -8,8 +8,16 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+[features]
+# The contract suites and the fakes of the engine's driven ports, for its own tests and
+# for the tests of the adapters that implement them.
+testing = []
+
 [dependencies]
 continual-vocabulary = { path = "../../libraries/vocabulary" }
+
+[dev-dependencies]
+continual-engine = { path = ".", features = ["testing"] }
 
 [lints]
 workspace = true

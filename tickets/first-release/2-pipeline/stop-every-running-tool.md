@@ -20,9 +20,23 @@ request, so an interrupted run leaves nothing behind.
 The Ctrl-C bullet in [Pipeline: timeouts](../../../docs/pipeline.md#timeouts) and the `process`
 notes in [ports and adapters](../../../docs/pipeline.md#ports-and-adapters).
 
+## Carried over
+
+- The port holds the request already, `ToolRunner::stop_all`
+  (`crates/cores/engine/src/pipeline/tool_runner.rs`), and the suite's last part covers
+  it: two commands that run until they are stopped, a third that runs to its end beside
+  them, and each of the two ending as killed once all are asked to stop. The fake ends a
+  stopped command at once, so asking first and killing after 2 seconds is for the
+  adapter's own tests.
+- A request to stop waits 2 seconds before it kills what is left, and a time limit waits
+  10 ([Pipeline: decisions](../../../docs/pipeline.md#decisions)), so the two share how a
+  tool is stopped and differ in how long it gets.
+- The use case asks `stop_all` once, starts no command afterwards, and polls the future of
+  each running command until it ends.
+
 ## Behaviours to test
 
-- A stop request asks every running tool to stop and kills what is left after 10 seconds.
+- A stop request asks every running tool to stop and kills what is left after 2 seconds.
 - Each stopped tool's children stop with it.
 - Each stopped tool is handed back as killed.
 

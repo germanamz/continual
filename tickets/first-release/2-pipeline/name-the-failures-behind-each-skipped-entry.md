@@ -38,9 +38,10 @@ that a skipped entry names every failure behind it in
   report's ([Report a run through the Report port](report-a-run-through-the-report-port.md)).
 - A failure can join the failures behind an entry that is skipped already, so they are
   complete only in the verdict.
-- An entry that a request to stop skips has no failure behind it. A `Run` takes no such
-  request until [Drive a run through the tool runner](drive-a-run-through-the-tool-runner.md)
-  adds it.
+- An entry that a request to stop skips has no failure behind it. `Run::stop` skips every
+  entry that has not started (`Standing::once_the_run_is_stopped` in
+  `crates/cores/engine/src/pipeline/standing.rs`), and the survey does not tell such an
+  entry from one a failure skips: both stand as skipped, and an entry can be both.
 
 ## Behaviours to test
 

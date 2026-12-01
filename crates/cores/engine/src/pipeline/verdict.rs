@@ -24,15 +24,24 @@ impl Verdict {
         } else {
             VerdictKind::CouldNotRun
         };
-        let failed = failed.iter().map(|(entry, _)| entry.clone());
         Self {
             kind,
-            failed: failed.collect(),
+            failed: entries_of(failed),
             skipped,
         }
     }
 
-    /// What the run's entries add up to.
+    /// The verdict of a run that was asked to stop before it had ended, whose entries
+    /// `failed` failed, in that order, and whose entries `skipped` never started.
+    pub(super) fn interrupted(failed: &[(RunEntry, Outcome)], skipped: Vec<RunEntry>) -> Self {
+        Self {
+            kind: VerdictKind::Interrupted,
+            failed: entries_of(failed),
+            skipped,
+        }
+    }
+
+    /// What the run adds up to.
     #[must_use]
     pub fn kind(&self) -> VerdictKind {
         self.kind
@@ -45,14 +54,15 @@ impl Verdict {
         &self.failed
     }
 
-    /// The entries that never started because an entry failed, in the run's order.
+    /// The entries that never started, in the run's order: those an entry's failure
+    /// skipped, and those that had not started when the run was asked to stop.
     #[must_use]
     pub fn skipped(&self) -> &[RunEntry] {
         &self.skipped
     }
 }
 
-/// What the entries of a run add up to.
+/// What a run adds up to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VerdictKind {
     /// No entry failed.
@@ -61,4 +71,12 @@ pub enum VerdictKind {
     Failed,
     /// The step of at least one entry could not run.
     CouldNotRun,
+    /// The run was asked to stop before it had ended, whatever its entries add up to.
+    Interrupted,
+}
+
+/// The entries of `failed`, in order, without how each ended.
+fn entries_of(failed: &[(RunEntry, Outcome)]) -> Vec<RunEntry> {
+    let entries = failed.iter().map(|(entry, _)| entry.clone());
+    entries.collect()
 }

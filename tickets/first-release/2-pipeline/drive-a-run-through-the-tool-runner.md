@@ -7,7 +7,7 @@ blocks:
 parent: tickets/first-release/2-pipeline/story
 points: 3
 priority: high
-status: pending
+status: completed
 ---
 
 # Drive a run through the tool runner

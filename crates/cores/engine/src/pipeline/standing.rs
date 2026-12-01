@@ -144,8 +144,9 @@ pub(super) enum Standing {
         /// Whether it is a required entry.
         required: bool,
     },
-    /// It never starts: a required entry it waits for has failed or is skipped, or a
-    /// pipeline its own depends on can pass no more.
+    /// It never starts: a required entry it waits for has failed or is skipped, a
+    /// pipeline its own depends on can pass no more, or its run was asked to stop
+    /// before it started.
     Skipped,
 }
 
@@ -155,6 +156,15 @@ impl Standing {
         match self {
             Self::Passed | Self::Failed { .. } | Self::Skipped => true,
             Self::Waiting | Self::Ready | Self::Running => false,
+        }
+    }
+
+    /// Where the entry stands once its run is asked to stop: skipped when it has not
+    /// started, and as it stood otherwise.
+    pub(super) fn once_the_run_is_stopped(self) -> Self {
+        match self {
+            Self::Waiting | Self::Ready => Self::Skipped,
+            Self::Running | Self::Passed | Self::Failed { .. } | Self::Skipped => self,
         }
     }
 

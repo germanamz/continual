@@ -27,6 +27,14 @@ and the validation rules in [Pipeline: `continual.toml`](../../../docs/pipeline.
 
 - `Workspace::build` returns its problems as a list, `Vec<Problem>`, which is not an error
   type of its own. The error enum of the use case that loads a workspace wraps it (E2).
+- `RunDriver::drive` is given the directory a workspace's steps run in beside the
+  workspace (`RunRequest` in `crates/cores/engine/src/pipeline/drive.rs`), since the
+  configuration input holds none yet. The directory is the configuration's to give
+  ([Pipeline: the engine core](../../../docs/pipeline.md#the-engine-core)), and
+  `ConfigSource`, which finds the root configuration, is the first to know where the
+  root's steps run. Once the configuration input carries it, `RunRequest` loses its
+  `directory`, and the helper that builds a request in
+  `crates/cores/engine/tests/drive.rs` changes with it, a guarded change (G5).
 
 ## Behaviours to test
 

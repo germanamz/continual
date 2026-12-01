@@ -23,9 +23,13 @@ a log of what a session did.
   not confirmed them one by one: one future for each entry, asynchronous ports down to those
   that read the repository, the `Timer` port, how batches run, the composition root handing
   the approval label to the gate, the `interfaces = false` key of the architecture check,
-  and what counts as a backwards compatible change to a library crate (H8). A task that
-  finds one of them wrong stops and reports it, and need not take it for the contributor's
-  own choice.
+  and what counts as a backwards compatible change to a library crate (H8). The same holds
+  for what the task that built `ToolRunner` decided in
+  [Pipeline: decisions](docs/pipeline.md#decisions): the request to stop as a future, a
+  tool's future taking the function its lines go to, a line keeping its line feed, and a
+  run asked to stop before it ended being interrupted whatever its entries add up to. A
+  task that finds one of them wrong stops and reports it, and need not take it for the
+  contributor's own choice.
 
 ## The engine's configuration input
 

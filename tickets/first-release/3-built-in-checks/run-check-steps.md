@@ -40,9 +40,17 @@ row and the `toml-config` note in
   `continual-vocabulary` does not hold it yet, this task declares it there, which is a guarded
   change (H8).
 - A run's `Outcome` (`crates/cores/engine/src/pipeline/outcome.rs`) holds how a tool step
-  ended: passed, failed, killed, timed out or missing program. A check step that reported
-  findings, and one that could not run, have no outcome yet. `MissingProgram` is the one
-  outcome that makes a run's verdict `CouldNotRun` so far.
+  ended: passed, failed, killed, timed out, missing program or not launched. A check step
+  that reported findings, and one that could not run, have no outcome yet. `MissingProgram`
+  and `NotLaunched` are the outcomes that make a run's verdict `CouldNotRun` so far.
+- Until this task, `RunDriver::drive` refuses a run that holds a check step before anything
+  runs, with `DriveError::CheckSteps` (`invocations_of` in
+  `crates/cores/engine/src/pipeline/drive.rs`). Three tests in
+  `crates/cores/engine/tests/drive.rs` hold that refusal, and removing them with it is a
+  guarded change (G5), so ask the contributor before the edit.
+- The use case keeps one boxed future for each running entry and polls them together in
+  `Driving::advance`, beside the request to stop. A check entry's future joins that list
+  and counts as one job like the others.
 
 ## Behaviours to test
 

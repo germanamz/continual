@@ -20,6 +20,13 @@ with every process it started, so a hung tool never hangs a run.
 [Pipeline: timeouts](../../../docs/pipeline.md#timeouts) and the `process` notes in
 [ports and adapters](../../../docs/pipeline.md#ports-and-adapters).
 
+## Carried over
+
+- The suite's time-limit part gives its command `SHORT_TIME_LIMIT`, one second
+  (`crates/cores/engine/src/testing.rs`), and expects the outcome timed out with the line
+  the command wrote before. The command must write `started` within that second and run
+  on past it, and the limit is the suite's to change if a platform in CI needs longer.
+
 ## Behaviours to test
 
 - The `ToolRunner` contract suite passes in full, time limits included.
