@@ -41,6 +41,13 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
   entry failed, a line for each entry that a failure skipped, and a last line that names
   every failed and every skipped entry
   ([Pipeline](pipeline.md#output-and-exit-codes)). Nothing builds one yet but its tests.
+- The process adapter `continual-process` exposes `ProcessRunner`, which implements the
+  engine's `ToolRunner` on real programs. It launches each command on a thread of its
+  own, in the command's directory, with Continual's environment and a standard input
+  that is closed, and hands over each line the tool writes as the line ends. A command
+  ends as passed, failed with its exit code, killed, missing program or not launched. It
+  keeps no time limit yet and stops nothing on request
+  ([Pipeline](pipeline.md#ports-and-adapters)). Nothing builds one yet but its tests.
 - The library crate `continual-vocabulary` exposes two plain records: `Location`, a file and
   a line, which prints as `file:line`, and `Located<T>`, a value with the place it is
   written. It also exposes one value object, `Name`, the name rule, with its error type
@@ -58,11 +65,13 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
 | `continual-registry` | `crates/cores/registry/` | The registry core: domain types and, as they arrive, driven-port traits. No I/O and no technology dependencies. |
 | `continual-vocabulary` | `crates/libraries/vocabulary/` | The library crate: the data several cores mean the same way, so far `Location`, `Located<T>` and `Name`. No I/O and no technology dependencies. |
 | `continual-terminal` | `crates/adapters/terminal/` | The terminal adapter: the engine's `Report` on two outputs, with the wording of what Continual prints itself. It depends on the engine and on no external crate. |
+| `continual-process` | `crates/adapters/process/` | The process adapter: the engine's `ToolRunner` on real programs, launched with `std::process`. It depends on the engine and on no external crate. Its `test-tool` feature builds `test-tool`, the program its tests run as a tool. |
 | `continual` | `crates/continual/` | The CLI binary. `main.rs` is the composition root and `cli.rs` the driving adapter, built on clap. |
 | `xtask` | `xtask/` | Repository tooling, the checks behind `cargo xtask` ([Checks](checks.md)). Product crates never depend on it. |
 
-Adapter crates live under `crates/adapters/<name>/`, and `continual-terminal` is the first. A
-driven port and its adapter arrive with the first feature that needs them. The ports are listed in
+Adapter crates live under `crates/adapters/<name>/`: `continual-terminal` and
+`continual-process` so far. A driven port and its adapter arrive with the first feature that
+needs them. The ports are listed in
 [Continual's cores](../CONVENTIONS.md#3-continuals-cores), and the design document of each
 area says what its ports ask.
 
@@ -70,7 +79,8 @@ A core that declares a port has a `testing` feature, which compiles its `testing
 the contract suite of each of its ports and the fake that stands in for the adapter (T6).
 The core's own tests enable the feature through a dev-dependency on the crate itself, and
 an adapter's tests enable it to run the suite against the adapter, as those of
-`continual-terminal` do for `Report`. The engine is the first core with one, for
+`continual-terminal` do for `Report` and those of `continual-process` for the parts of the
+`ToolRunner` suite it passes so far. The engine is the first core with one, for
 `ToolRunner` and `Report`.
 
 `arch.toml` classifies every crate as core, library crate, composition root, adapter or
@@ -109,7 +119,8 @@ ports. The rest of both and the other cores are planned.
 | `continual-gate` | `crates/cores/gate/` | The review gate and the blocked commands | [Harness](harness.md#design) |
 
 A core that needs something from outside declares a driven port for it. These adapters answer
-the ports that talk to a technology. `continual-terminal` is there already, and the others
+the ports that talk to a technology. `continual-terminal` is there already, and so is
+`continual-process`, which keeps no time limit yet and stops nothing on request. The others
 are planned:
 
 | Crate | Path | Implements | Designed in |
@@ -244,6 +255,7 @@ tusk.toml                     the Tusk workspace manifest
 crates/cores/engine/          the engine core
 crates/cores/registry/        the registry core
 crates/libraries/vocabulary/  the vocabulary library crate
+crates/adapters/process/      the process adapter
 crates/adapters/terminal/     the terminal adapter
 crates/continual/             the CLI binary
 xtask/                        the repository checks

@@ -33,6 +33,13 @@ notes in [ports and adapters](../../../docs/pipeline.md#ports-and-adapters).
   tool is stopped and differ in how long it gets.
 - The use case asks `stop_all` once, starts no command afterwards, and polls the future of
   each running command until it ends.
+- `ProcessRunner::stop_all` (`crates/adapters/process/src/lib.rs`) does nothing yet, and a
+  `ProcessRunner` holds nothing: it does not know the tools it runs, which stopping them
+  needs. Whoever builds one calls `ProcessRunner::new()`.
+- The suite's part for the request is `stops_every_running_command`, a function of its
+  own in `continual_engine::testing`, and the adapter's tests run each part in a test of
+  its own. The two commands it stops are `test-tool runs-on`, which ends by itself after
+  half a minute when nothing stops it.
 
 ## Behaviours to test
 

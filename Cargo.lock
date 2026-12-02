@@ -159,6 +159,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "continual-process"
+version = "0.1.0"
+dependencies = [
+ "continual-engine",
+ "continual-process",
+ "tempfile",
+]
+
+[[package]]
 name = "continual-registry"
 version = "0.1.0"
 dependencies = [

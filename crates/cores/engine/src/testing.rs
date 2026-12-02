@@ -61,6 +61,10 @@ pub struct ContractCommands {
 /// commands side by side, and it ends every running command as killed once it is
 /// asked to stop.
 ///
+/// The suite is its six parts in this order, and each part is a function of its own
+/// beside this one. An adapter that does not pass every part yet runs the parts it
+/// passes, each against a runner of its own.
+///
 /// # Panics
 ///
 /// Panics when the runner breaks the contract, and says which part.
@@ -202,24 +206,14 @@ impl ToolRunner for FakeToolRunner {
     }
 }
 
-/// One act of a program's script.
-#[derive(Debug, Clone)]
-enum Act {
-    /// The program writes this line.
-    Write(OutputLine),
-    /// The program ends with this outcome.
-    End(Outcome),
-}
-
-/// A command the fake was given to run.
-#[derive(Debug)]
-struct FakeCommand {
-    invocation: Invocation,
-    /// Whether the command has ended, by its script or by a request to stop.
-    has_ended: bool,
-}
-
-async fn hands_over_what_a_command_writes(tools: &dyn ToolRunner, commands: &ContractCommands) {
+/// The part of [`tool_runner_contract`] that runs [`ContractCommands::passes`]: `tools`
+/// hands over what the command writes, line by line as written and with the stream of
+/// each line, and ends the command as passed.
+///
+/// # Panics
+///
+/// Panics when `tools` breaks this part of the contract.
+pub async fn hands_over_what_a_command_writes(tools: &dyn ToolRunner, commands: &ContractCommands) {
     let passes = invocation(&commands.passes, commands, GENEROUS_TIME_LIMIT);
     let (outcome, lines) = run_to_its_end(tools, passes).await;
     assert_eq!(
@@ -239,7 +233,13 @@ async fn hands_over_what_a_command_writes(tools: &dyn ToolRunner, commands: &Con
     );
 }
 
-async fn fails_a_command_that_exits_with_another_code(
+/// The part of [`tool_runner_contract`] that runs [`ContractCommands::fails`]: `tools`
+/// ends the command as failed, with the code it exited with.
+///
+/// # Panics
+///
+/// Panics when `tools` breaks this part of the contract.
+pub async fn fails_a_command_that_exits_with_another_code(
     tools: &dyn ToolRunner,
     commands: &ContractCommands,
 ) {
@@ -253,7 +253,17 @@ async fn fails_a_command_that_exits_with_another_code(
     );
 }
 
-async fn finds_no_program_that_does_not_exist(tools: &dyn ToolRunner, commands: &ContractCommands) {
+/// The part of [`tool_runner_contract`] that runs [`ContractCommands::is_missing`]:
+/// `tools` ends the command as a missing program, with the program the command names
+/// and without a line.
+///
+/// # Panics
+///
+/// Panics when `tools` breaks this part of the contract.
+pub async fn finds_no_program_that_does_not_exist(
+    tools: &dyn ToolRunner,
+    commands: &ContractCommands,
+) {
     let is_missing = invocation(&commands.is_missing, commands, GENEROUS_TIME_LIMIT);
     let (outcome, lines) = run_to_its_end(tools, is_missing).await;
     let program = commands.is_missing.program.clone();
@@ -265,7 +275,14 @@ async fn finds_no_program_that_does_not_exist(tools: &dyn ToolRunner, commands: 
     assert_eq!(lines, [], "a program that does not exist writes no line");
 }
 
-async fn launches_no_command_that_cannot_be_launched(
+/// The part of [`tool_runner_contract`] that runs
+/// [`ContractCommands::cannot_be_launched`]: `tools` ends the command as not launched,
+/// with why and without a line.
+///
+/// # Panics
+///
+/// Panics when `tools` breaks this part of the contract.
+pub async fn launches_no_command_that_cannot_be_launched(
     tools: &dyn ToolRunner,
     commands: &ContractCommands,
 ) {
@@ -278,7 +295,14 @@ async fn launches_no_command_that_cannot_be_launched(
     assert_eq!(lines, [], "a command that is not launched writes no line");
 }
 
-async fn ends_a_command_at_its_time_limit(tools: &dyn ToolRunner, commands: &ContractCommands) {
+/// The part of [`tool_runner_contract`] that runs
+/// [`ContractCommands::outlasts_its_time_limit`] with [`SHORT_TIME_LIMIT`]: `tools` ends
+/// the command as timed out after that limit, with the line it wrote before.
+///
+/// # Panics
+///
+/// Panics when `tools` breaks this part of the contract.
+pub async fn ends_a_command_at_its_time_limit(tools: &dyn ToolRunner, commands: &ContractCommands) {
     let outlasts = invocation(
         &commands.outlasts_its_time_limit,
         commands,
@@ -298,7 +322,15 @@ async fn ends_a_command_at_its_time_limit(tools: &dyn ToolRunner, commands: &Con
     );
 }
 
-async fn stops_every_running_command(tools: &dyn ToolRunner, commands: &ContractCommands) {
+/// The part of [`tool_runner_contract`] that runs
+/// [`ContractCommands::runs_until_stopped`] twice and [`ContractCommands::passes`]
+/// beside the two: `tools` runs the third command to its end while the two keep
+/// running, and ends each of the two as killed once it is asked to stop.
+///
+/// # Panics
+///
+/// Panics when `tools` breaks this part of the contract.
+pub async fn stops_every_running_command(tools: &dyn ToolRunner, commands: &ContractCommands) {
     let has_written = [Cell::new(false), Cell::new(false)];
     let [first, second] = &has_written;
     let mut note_first = |_line: OutputLine| first.set(true);
@@ -325,6 +357,23 @@ async fn stops_every_running_command(tools: &dyn ToolRunner, commands: &Contract
             "a command that is running when all are asked to stop ends as killed"
         );
     }
+}
+
+/// One act of a program's script.
+#[derive(Debug, Clone)]
+enum Act {
+    /// The program writes this line.
+    Write(OutputLine),
+    /// The program ends with this outcome.
+    End(Outcome),
+}
+
+/// A command the fake was given to run.
+#[derive(Debug)]
+struct FakeCommand {
+    invocation: Invocation,
+    /// Whether the command has ended, by its script or by a request to stop.
+    has_ended: bool,
 }
 
 /// `command` as the suite runs it: in the directory `commands` gives, for no longer
