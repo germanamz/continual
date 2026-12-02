@@ -53,6 +53,22 @@ adapters into the engine core.
   program and holds no `install`. How a step's `install` reaches the engine and the
   report is undecided
   ([Pipeline: open questions](../../../docs/pipeline.md#open-questions)).
+- The terminal's line for a missing program reads
+  `test failed: missing program "cargo-nextest"` (`reason` in
+  `crates/adapters/terminal/src/wording.rs`), and says nothing of an `install` command
+  until the outcome holds one.
+- `Terminal::new` (`crates/adapters/terminal/src/lib.rs`) takes the two outputs as any two
+  writers and flushes after every write, so the composition root hands it the process's
+  standard output and standard error as they are. What Continual prints itself is on
+  standard error: the reasons, the lines of the skipped entries and the last line. A test
+  of the real binary reads them there, and a run that passed prints none.
+- The terminal names an entry by its step alone when the run's entries are of one
+  pipeline, and by its pipeline too, as `ci/test`, when they are of several
+  ([output and exit codes](../../../docs/pipeline.md#output-and-exit-codes)).
+- The terminal ends a line a tool left unended only on the output its own line goes to.
+  Once both outputs are one terminal, a reason on standard error joins a line left
+  unended on standard output, and whether it should end that line too is undecided
+  ([Pipeline: open questions](../../../docs/pipeline.md#open-questions)).
 - The futures of `ToolRunner` and of `drive` are not `Send` and borrow what they are
   given, so the runtime executes a run on the thread that asks for it.
 - `continual run ci ci` runs `ci` once: a pipeline is in a run once, however often the

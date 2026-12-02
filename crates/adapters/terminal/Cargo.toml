@@ -1,0 +1,18 @@
+[package]
+name = "continual-terminal"
+description = "Continual's terminal adapter: shows a run on two outputs, such as standard output and standard error."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+continual-engine = { path = "../../cores/engine" }
+
+[dev-dependencies]
+continual-engine = { path = "../../cores/engine", features = ["testing"] }
+
+[lints]
+workspace = true

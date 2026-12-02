@@ -289,12 +289,26 @@ as a minimum coverage are the tool's own flags.
 - When a run holds more than one entry, each line carries the step's name as a prefix, such as
   `test | `, and its package in a monorepo, so the lines of steps running at the same time can
   be told apart. A run of a single entry passes the lines through bare.
+- A step that two pipelines of one run list is two entries, and its name alone does not tell
+  them apart. So when the entries of a run are of more than one pipeline, Continual names
+  every one of them by its pipeline and its step, as `ci/test`: in the prefix, which is
+  then `ci/test | `, and wherever else it names an entry. When they are all of one
+  pipeline, it names each by its step alone.
 - A tool can end a stream without ending its last line. A run of a single entry passes that
   line through as it is. In a run of more than one entry Continual ends it, so the next
   line starts on a line of its own. A line Continual prints itself, such as the reason of
-  a failure, never joins a line a tool left unended: Continual ends that line first.
-- When a step fails, Continual prints one line with the reason: the tool's exit code, its
-  timeout, or why it could not run, such as `test failed: exit code 101`.
+  a failure, never joins a line a tool left unended on the output it goes to: Continual
+  ends that line first.
+- What Continual prints itself goes to standard error: the reason of a failure, the lines
+  of the skipped entries and the last line. Standard output holds only what the tools
+  wrote to theirs, so `continual run ci > build.log` keeps the tools' output in the file
+  and shows the reasons and the last line on the terminal.
+- When a step fails, Continual prints one line with the reason, such as
+  `test failed: exit code 101`. The reason is the tool's exit code, `killed`,
+  `timed out after 20m`, `missing program "cargo-nextest"` when the step's program was not
+  found, or `not launched:` and why, when the program was found and could not be launched
+  all the same. A time limit reads as its hours, minutes and seconds without the parts
+  that are zero, so a `timeout` of `"90s"` reads `timed out after 1m30s`.
 - Check steps print their findings as `path:line: message`
   ([Built-in checks](built-in-checks.md)).
 - When the run ends, Continual prints one line for each entry that a failure skipped. The
@@ -305,28 +319,37 @@ as a minimum coverage are the tool's own flags.
 - An interrupted run prints those lines too. An entry that waits for a tool the request
   stopped names that tool, which was killed, and an entry that a failure before the
   request skipped names that failure.
-- The last line names every failed entry, in the order they failed, and every entry skipped
-  because of them.
+- The last line names every failed entry, in the order they failed, and every skipped
+  entry, in the run's order, such as `failed: clippy; skipped: test`. The last line of an
+  interrupted run starts with `interrupted`, as in `interrupted; skipped: test`, and the
+  entries that only the request to stop skipped are named there and have no line of
+  their own. A run that passed has no last line: Continual prints nothing of its own, and
+  the output is the tools'.
+- What Continual cannot write to an output is lost, as when the reader of a pipe has
+  closed it under `continual run ci | head -n 5`. Continual tries the next write all the
+  same, the tools run on, and the exit code says how the run ended.
 
 A skipped entry is reported when the run ends because only then is every failure behind it
 known. Take a pipeline `ci` in which `clippy` and `conventions` each wait for `fmt`, `test`
 waits for both, and every entry is required, and a pipeline `release` that depends on `ci`
 and lists `package`, then `publish`. `fmt` passes, `clippy` exits with code 101, and a
 moment later `conventions` exits with code 1. `test` is skipped as soon as `clippy` fails,
-and `conventions` joins the failures behind it afterwards. The run ends with lines such as:
+and `conventions` joins the failures behind it afterwards. The run's entries are of two
+pipelines, so each is named by its pipeline too, and the run ends with these lines:
 
 ```text
-test skipped: waits for clippy, which failed (exit code 101), and for conventions, which failed (exit code 1)
-package skipped: release depends on ci, in which clippy failed (exit code 101) and conventions failed (exit code 1)
-publish skipped: release depends on ci, in which clippy failed (exit code 101) and conventions failed (exit code 1)
+ci/test skipped: waits for ci/clippy, which failed (exit code 101), and for ci/conventions, which failed (exit code 1)
+release/package skipped: release depends on ci, in which ci/clippy failed (exit code 101) and ci/conventions failed (exit code 1)
+release/publish skipped: release depends on ci, in which ci/clippy failed (exit code 101) and ci/conventions failed (exit code 1)
+failed: ci/clippy, ci/conventions; skipped: ci/test, release/package, release/publish
 ```
 
 The path of an entry in a pipeline that started goes through the entries it waits for, and
 the path of an entry in a pipeline that never started goes through the pipelines its own
 depends on. A path goes on through each skipped entry and each skipped pipeline until it
 reaches a failed entry, and an entry that reaches one failure along two paths names both.
-Had `fmt` failed with exit code 1 in the same run, `test` would have two paths to that one
-failure:
+Take a run of `ci` alone, whose entries are named by the step alone, in which `fmt` fails
+with exit code 1. `test` has two paths to that one failure:
 
 ```text
 test skipped: waits for clippy, skipped because it waits for fmt, which failed (exit code 1), and for conventions, skipped because it waits for fmt, which failed (exit code 1)
@@ -731,10 +754,17 @@ bridge:
   itself, so the engine needs no clock. The composition root turns Ctrl-C, and a signal that
   tells Continual to stop, into a request to stop every running command, on which the
   adapter waits 2 seconds, and not the 10 of a time limit, before it kills what is left.
-- `terminal` writes to the outputs the composition root gives it: standard output and error for
-  the CLI, or buffers that the harness adapter returns as the hook's response
-  ([Harness](harness.md#design)). It adds the step prefix when the run holds more than one
-  entry.
+- `terminal` is the `Terminal` of `continual-terminal`. It writes to the two outputs the
+  composition root gives it, which are any two writers: standard output and standard error
+  for the CLI, or buffers that the harness adapter returns as the hook's response
+  ([Harness](harness.md#design)). It only puts into words what the engine tells it (A1):
+  the texts of [output and exit codes](#output-and-exit-codes) are its own, and its tests
+  hold it to them. It flushes after every write, so a line that has not ended reaches an
+  output that holds lines back before the operation returns, and it lets a write that
+  fails go and tries the next one all the same. From the run's entries it learns whether
+  to write a prefix, when there is more than one, and how to name an entry, by its step
+  alone or by its pipeline too. From one operation to the next it keeps nothing else but
+  whether the last line it wrote to each output has ended.
 
 ### Composition root
 
@@ -885,6 +915,37 @@ on that runtime, and maps the verdict to the exit code (A2).
   which puts the terminal's wording into the engine and makes the fake a second terminal;
   and a suite that only checks that a report takes every operation, which pins nothing
   that a reader sees.
+- **What Continual prints itself goes to standard error.** Standard output then holds only
+  what the tools wrote to theirs. The standard output of a run of a single entry stays its
+  tool's own, byte for byte, when the step fails too, and a reason sits beside the tool's
+  error lines. It is where `make` and `cargo` write what is their own. Rejected: standard
+  output, which adds Continual's lines to what a tool wrote for another program to read,
+  as in `continual run schema > schema.json`; and the reasons on standard error with the
+  lines of the skipped entries and the last line on standard output, which is two rules
+  and shows whoever reads one output half of what happened.
+- **In a run of several pipelines every entry is named by its pipeline too.** A step that
+  two pipelines of one run list is two entries. Take `continual run ci quick`, in which
+  both pipelines list `fmt`: named by the step alone, both entries write `fmt | ` lines,
+  and `fmt failed: exit code 1` fits either. Named `ci/fmt` and `quick/fmt`, each line
+  says whose it is. Every entry of such a run is named that way, wherever it is named, so
+  a run has one shape and a search for `ci/fmt` finds all that is said of it. Rejected:
+  the step alone, which leaves the two entries alike; and the pipeline only for a step
+  that two entries share, which gives the prefixes of one run two shapes.
+- **What the terminal cannot write is lost, and it goes on writing.** Under
+  `continual run ci | head -n 5` the reader closes the pipe after five lines, on purpose,
+  and the run goes on to its exit code. The terminal keeps no state for it: it tries each
+  write, and what an output does not take is gone. Rejected: writing nothing more to an
+  output after its first failed write, which needs a state for each output and lets one
+  failure silence the output for good; and saying so once on the other output, which is
+  a line of noise where closing the pipe is deliberate.
+- **A run that passed prints nothing of Continual's own.** Its output is its tools'
+  output, and exit code 0 says the rest, so a run of a single entry that passed cannot be
+  told from its tool run alone. Rejected: a last line that says the run passed, which
+  adds a line to every run for what the exit code says already.
+- **An interrupted run says so on its last line.** The entries that only the request to
+  stop skipped have no failure behind them and so no line of their own. `interrupted` on
+  the line that names them says why they did not run. Rejected: the same last line as any
+  other run, which names entries as skipped beside no failure that skipped them.
 - **A skipped entry names every failure behind it, with the whole path to each.** Continual
   says more where a developer looks for a root cause. The line of a skipped entry gives
   every failed entry that skips it, each with its reason, and how the entry reaches it, so
@@ -955,16 +1016,15 @@ on that runtime, and maps the verdict to the exit code (A2).
   [pipeline story](../tickets/first-release/2-pipeline/story.md) lists `install` among the
   behaviours it adds to the engine. The outcome of a missing program names the program and
   holds no `install`, so a report cannot print the command yet.
-- How the lines of two entries that run the same step are told apart. A step that two
-  pipelines of one run list is two entries, the prefix of a line is the step's name, and
-  both entries have the same one
-  ([Report a run on the terminal](../tickets/first-release/2-pipeline/report-a-run-on-the-terminal.md)).
-- Which output the lines Continual prints itself go to: the reason of a failure, the lines
-  of the skipped entries and the last line. `Report` leaves the choice to the report
-  ([Report a run on the terminal](../tickets/first-release/2-pipeline/report-a-run-on-the-terminal.md)).
-- What the terminal does when it cannot write to an output, such as a pipe its reader has
-  closed. No operation of `Report` fails, so the run goes on to its verdict
-  ([Report a run on the terminal](../tickets/first-release/2-pipeline/report-a-run-on-the-terminal.md)).
+- Whether a line Continual prints itself also ends a line a tool left unended on the other
+  output. A report ends an unended line on the output its own line goes to, and
+  Continual's own lines go to standard error. Take a run of a single entry whose tool
+  writes `two` to standard output with no line feed and exits with code 3. On a terminal,
+  where both outputs show in one place, the reason joins the tool's line:
+  `twofmt failed: exit code 3`. Ending the line on standard output adds a line feed to an
+  output that is otherwise the tool's own, and starting the reason with a line feed puts
+  an empty line on standard error wherever the two outputs go apart
+  ([Run pipelines from the command line](../tickets/first-release/2-pipeline/run-pipelines-from-the-command-line.md)).
 - Which code a check step that reports findings ends with, and what one that could not
   run ends with. A check step runs inside Continual and exits with no code of its own, and
   it ends as a tool does all the same ([the engine core](#the-engine-core))

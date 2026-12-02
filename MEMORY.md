@@ -32,8 +32,16 @@ a log of what a session did.
   order of what skips an entry. And for what the task that added `Report` decided there,
   which the contributor saw as a list and did not object to: the run's entries as an
   operation of the port, no operation failing, where a line a tool left unended is ended,
-  and a contract suite that reads the outputs back and pins no wording. That an outcome
-  holds its reason is the contributor's own choice. A task that finds one of them wrong
+  and a contract suite that reads the outputs back and pins no wording. And for what the
+  task that built the terminal adapter decided there and in
+  [output and exit codes](docs/pipeline.md#output-and-exit-codes), which the contributor
+  was told as a list when the change was ready: a run that passed printing nothing of
+  Continual's own, `interrupted` on the last line of an interrupted run, the wording of
+  each reason and of a time limit, and an entry named with its pipeline even on a path
+  that names the pipeline just before. That an outcome holds its reason is the
+  contributor's own choice, and so are three of the terminal's: its own lines on standard
+  error, every entry of a run of several pipelines named by its pipeline too, and a
+  failed write lost while it goes on writing. A task that finds one of the others wrong
   stops and reports it, and need not take it for the contributor's own choice.
 
 ## The engine's configuration input

@@ -28,6 +28,11 @@ notes in [ports and adapters](../../../docs/pipeline.md#ports-and-adapters).
   to stop, and returns a verdict of kind `VerdictKind::Interrupted`, which the command line
   maps to exit code 130. It shows `Report` each tool the request stopped as a failure
   whose outcome is killed, and then that verdict.
+- The terminal prints each tool the request stopped as `test failed: killed`, and the
+  last line of an interrupted run with `interrupted` first, such as
+  `interrupted; failed: test; skipped: publish`, both on standard error
+  ([output and exit codes](../../../docs/pipeline.md#output-and-exit-codes)). An entry
+  that only the request skipped is named on that last line and has no line of its own.
 
 ## Behaviours to test
 
