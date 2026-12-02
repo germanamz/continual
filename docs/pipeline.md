@@ -145,13 +145,32 @@ A tool step's `run` is split into words the way a shell splits them, with quotes
 words, but no shell runs it. There are no pipes, redirections, `&&`, globbing or variable
 expansion, so the same step behaves the same on Linux, macOS and Windows. A step that needs a
 shell runs a script instead. A shell operator outside quotes, such as `&&`, `|` or `>`, is a
-configuration error that names it, so it never reaches the tool as an argument. The tool runs in the directory of the step's package and inherits
-Continual's environment.
+configuration error that names it, so it never reaches the tool as an argument. The tool
+runs in the directory of the step's package, inherits Continual's environment and finds its
+standard input closed, so a tool that asks for input ends instead of waiting for an answer.
 
-A step whose program is not on the `PATH` could not run. Continual says which program is
-missing and prints the step's `install` command, or says that the step has none. A step
-whose program is found and cannot be launched all the same, as when the program may not be
-executed, could not run either, and Continual says why.
+The first word of `run` names the step's program. A program written without a directory,
+such as `cargo`, is looked for in the directories of the `PATH`, in order. Any other is a
+path, and a relative one starts at the directory the step runs in, so `scripts/check` is the
+same file wherever Continual is started. On Windows a program is written without its
+extension, as it is everywhere else, and Continual tries each extension of `PATHEXT` in
+turn: `cargo` finds `cargo.exe`, and `scripts/check` finds `scripts/check.cmd`.
+
+A step whose program is no file, on the `PATH` or at its path, could not run. Continual says
+which program is missing and prints the step's `install` command, or says that the step has
+none. A step whose program is found and cannot be launched all the same, as when the program
+may not be executed, could not run either, and Continual says why. So does a step whose
+directory is not there.
+
+The first file of a program's name on the `PATH` is the program, whether that file may be
+executed or not. A file that may not be executed therefore hides a program of the same name
+further along the `PATH`, where a shell would pass over it: the step could not run, and the
+reason names the file.
+
+> Planned: [Say which program a file on the PATH hides](../tickets/say-which-program-a-file-on-the-path-hides.md)
+
+The reason then names the next file of that name further along the `PATH` too, when there
+is one, so a developer sees which program the first file hides.
 
 > Planned: [Let a step name the exit codes that do not fail it](../tickets/let-a-step-name-the-exit-codes-that-do-not-fail-it.md)
 
@@ -717,8 +736,10 @@ bridge:
   line is the bytes the command wrote, its line feed included, so only the last line of a
   stream can lack one. The suite runs commands that whoever runs it supplies, a script for
   the fake and a real program for an adapter, each of which behaves in one stated way,
-  such as writing two lines and exiting with code 0. A batched step's commands are not
-  asked for yet ([placeholders](#placeholders)).
+  such as writing two lines and exiting with code 0. The suite is six parts, each a
+  function of its own, so an adapter that does not pass every part yet runs the parts it
+  passes. A batched step's commands are not asked for yet
+  ([placeholders](#placeholders)).
 - `Report` is declared in the engine's `pipeline` module too, with its contract suite and
   its fake in the engine's `testing` module. A run tells its report everything in one
   order: the run's entries once, then each line and each failure as it comes, then the
@@ -744,16 +765,40 @@ bridge:
   and `[[blocked_commands]]` like the rest of the file, the names of the gated actions
   included, so every command rejects a mistake in them, and passes them on as located
   values too. Whether the graphs are valid is decided in the engine.
-- `process` launches tools with `std::process`, one thread per running tool, reads each
-  stream line by line as the tool writes it, ends the command's future when the tool does, and
-  reports a program that is not found as an outcome of its own, missing program, so the
-  engine can print the install command, and every other failure to launch a command as not
-  launched. It enforces each command's time limit
-  (A3): it starts every tool in a process group of its own, and on Windows in a job object as
-  well, so stopping a tool stops everything the tool started, and it measures the time
-  itself, so the engine needs no clock. The composition root turns Ctrl-C, and a signal that
-  tells Continual to stop, into a request to stop every running command, on which the
-  adapter waits 2 seconds, and not the 10 of a time limit, before it kills what is left.
+- `process` is the `ProcessRunner` of `continual-process`, built on `std::process`. It
+  launches a command when the command's future is first polled, on a thread of the
+  command's own, so the futures of several commands make progress side by side. That
+  thread reads the tool's standard output line by line, and a second one its standard
+  error. Each line goes into a mailbox that the future empties when it is polled, and the
+  thread wakes the future for every line it leaves there and for the outcome, which it
+  leaves last: a command has ended once its tool has exited and both its outputs have
+  ended. A tool that exits with code 0 passed, one that exits with another code failed
+  with that code, and one that a signal ended was killed.
+
+  The adapter finds a command's program itself, as [commands](#commands) says, and hands
+  the platform a whole path. A program that is no file is an outcome of its own, missing
+  program, so the engine can print the install command. A directory that is not there,
+  and a file that the platform does not launch, are not launched, each with a reason that
+  starts with the path it is about, such as
+  `/repository/scripts/check: Permission denied (os error 13)`.
+
+  The adapter's tests run real programs. Most are one program of the crate's own,
+  `test-tool`, which behaves in the one way its first argument names, the same on Linux,
+  macOS and Windows. It is built only with the crate's `test-tool` feature, which the
+  crate's tests enable, so no build of Continual holds it.
+
+  > Planned: [Launch tools with time limits](../tickets/first-release/2-pipeline/launch-tools-with-time-limits.md)
+
+  The adapter enforces each command's time limit (A3): it starts every tool in a process
+  group of its own, and on Windows in a job object as well, so stopping a tool stops
+  everything the tool started, and it measures the time itself, so the engine needs no
+  clock.
+
+  > Planned: [Stop every running tool](../tickets/first-release/2-pipeline/stop-every-running-tool.md)
+
+  The composition root turns Ctrl-C, and a signal that tells Continual to stop, into a
+  request to stop every running command, on which the adapter waits 2 seconds, and not
+  the 10 of a time limit, before it kills what is left.
 - `terminal` is the `Terminal` of `continual-terminal`. It writes to the two outputs the
   composition root gives it, which are any two writers: standard output and standard error
   for the CLI, or buffers that the harness adapter returns as the hook's response
@@ -818,6 +863,19 @@ on that runtime, and maps the verdict to the exit code (A2).
 - **No shell.** Commands are split into words and launched directly, so a step runs the same
   way on every platform. Rejected: `sh -c` and `cmd /c`, which differ by platform and make
   placeholder quoting unsafe.
+- **Continual finds a step's program itself, the same way on every platform.** Take a step
+  with `run = "scripts/check"`, in a repository whose `scripts` directory holds `check`
+  for Unix and `check.cmd` for Windows, and a run started from another directory. Left to
+  each platform, Unix starts `scripts/check` from the step's directory, and Windows looks
+  for `scripts\check.exe` from the directory Continual was started in and finds nothing.
+  So the adapter finds the file before it launches anything: a name alone in the
+  directories of the `PATH`, and any other as a path from the step's directory. On
+  Windows it tries each with the extensions of `PATHEXT`, and as written only when the
+  program ends with one of them, since Windows runs no file without one. It then knows a
+  program that is no file from a launch that failed, whatever error the platform gives
+  for either. Rejected: leaving the lookup to the platform, which differs as above and
+  answers a directory that is not there with the error of a program that is not found;
+  and a library for the lookup, for what a page of code does (G8).
 - **A placeholder the run cannot fill is an error, and file steps are their own steps.** One
   meaning per step keeps every run explicit. Rejected: expanding `{files}` to every tracked file
   on a full run, which can exceed the platform's command-line limit; and a second command per
@@ -880,6 +938,43 @@ on that runtime, and maps the verdict to the exit code (A2).
 - **A line keeps its line feed.** A run of a single entry passes a tool's output through
   bare, byte for byte, and that includes whether the last line ended. Rejected: lines
   without their line feed, which lose that, so that every report would have to guess it.
+- **The first file of a program's name on the `PATH` is the program.** Take a `PATH` of
+  `/opt/tools:/usr/bin`, where `/opt/tools/lint` is a file that may not be executed and
+  `/usr/bin/lint` is the program. A shell passes over the first and runs the second.
+  Continual takes the first, and the step is not launched, with that file in its reason.
+  A file under a program's name that cannot run is a mistake on the machine, and Continual
+  reports a mistake where running another file would hide it. Rejected: passing over a
+  file that may not be executed, as a shell does, which runs a program other than the
+  first of its name without a word.
+- **A command ends once its tool has exited and both its outputs have ended, and its time
+  limit bounds the rest.** Every line is then handed over before the outcome. Take a tool
+  that starts a server in the background and exits with code 0, while the server still
+  holds the tool's outputs: the command has not ended, and the entries that wait for it
+  do not start. The step's time limit ends it, as it ends any step that hangs: the step
+  fails as timed out, though its tool exited with code 0, and everything the tool started
+  is stopped. What a tool starts and leaves behind is the repository's concern, which a
+  step settles by not leaving it its outputs, and Continual looks no deeper into a tool
+  than its time limit. Rejected: ending the command as its tool exits, which loses the
+  lines still to come or hands them over after the outcome; and a second, shorter limit
+  for outputs left open, which is one more setting for what the time limit bounds
+  already.
+- **A tool's two outputs are read on two threads.** A tool writes to its standard output
+  and its standard error as it likes, and the platform holds only so much of each for a
+  reader that is not reading it. Take a tool that writes a long log to standard error
+  before its first line to standard output: one thread that reads standard output to its
+  end first leaves the tool waiting on a full standard error, for good. So the thread of
+  a tool reads one output and a second thread the other. Rejected: one thread for both,
+  for that; and a library that waits on both outputs at once, for what a second thread
+  does with the standard library alone (G8).
+- **The process adapter's tests run a program of the crate's own.** The contract needs
+  commands that each behave in one stated way, such as writing `two` with no line feed
+  and exiting with code 0, and no program does that on Linux, macOS and Windows alike
+  without a shell. So the crate holds `test-tool`, which behaves as its first argument
+  says, and builds it only with a feature that its own tests enable. Rejected: shell
+  commands, which are one set for Unix and another for Windows, of which a contributor's
+  machine runs one; a program the tests compile as they run, which needs a compiler
+  where the tests run; and an ordinary binary of the crate, which every build of the
+  workspace would hold, and `cargo install` too once the crate is published.
 - **A line a tool left unended is ended only where something else would join it.** A run
   of a single entry passes it as it is, so the output of that run is the tool's own. In a
   run of several entries the next line is another entry's, so the report ends the line at

@@ -1,0 +1,30 @@
+[package]
+name = "continual-process"
+description = "Continual's process adapter: launches the commands of tool steps as programs, several at once."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+# Builds `test-tool`, the program the adapter's tests run as a tool. The tests enable it
+# through a dev-dependency on the crate itself, so no other build holds the program.
+test-tool = []
+
+[[bin]]
+name = "test-tool"
+path = "src/bin/test-tool.rs"
+required-features = ["test-tool"]
+
+[dependencies]
+continual-engine = { path = "../../cores/engine" }
+
+[dev-dependencies]
+continual-engine = { path = "../../cores/engine", features = ["testing"] }
+continual-process = { path = ".", features = ["test-tool"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

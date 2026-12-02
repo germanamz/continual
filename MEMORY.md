@@ -38,10 +38,20 @@ a log of what a session did.
   was told as a list when the change was ready: a run that passed printing nothing of
   Continual's own, `interrupted` on the last line of an interrupted run, the wording of
   each reason and of a time limit, and an entry named with its pipeline even on a path
-  that names the pipeline just before. That an outcome holds its reason is the
+  that names the pipeline just before. And for what the task that built the process
+  adapter decided in [commands](docs/pipeline.md#commands) and the decisions, which the
+  contributor was told as a list when the change was ready: Continual finding a step's
+  program itself, with a relative path taken from the step's directory and the
+  extensions of `PATHEXT` on Windows, a tool's standard input closed, a second thread for
+  a tool's second output, a command launched when its future is first polled, the reason
+  of a command that was not launched starting with its path, and the adapter's tests
+  running a program of the crate's own. That an outcome holds its reason is the
   contributor's own choice, and so are three of the terminal's: its own lines on standard
   error, every entry of a run of several pipelines named by its pipeline too, and a
-  failed write lost while it goes on writing. A task that finds one of the others wrong
+  failed write lost while it goes on writing. Two of the process adapter's are the
+  contributor's own as well: the first file of a program's name on the `PATH` is the
+  program, whether it may be executed or not, and a command whose tool left a process
+  holding its outputs ends at its time limit. A task that finds one of the others wrong
   stops and reports it, and need not take it for the contributor's own choice.
 
 ## The engine's configuration input

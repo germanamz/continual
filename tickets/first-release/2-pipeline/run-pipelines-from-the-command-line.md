@@ -71,6 +71,20 @@ adapters into the engine core.
   ([Pipeline: open questions](../../../docs/pipeline.md#open-questions)).
 - The futures of `ToolRunner` and of `drive` are not `Send` and borrow what they are
   given, so the runtime executes a run on the thread that asks for it.
+- The process adapter is `ProcessRunner::new()` (`crates/adapters/process/src/lib.rs`),
+  which takes nothing: it reads `PATH`, and `PATHEXT` on Windows, from Continual's
+  environment as it launches each command. It wakes the future of a command from the
+  command's own thread, so the runtime must wait to be woken and not poll in a loop. It
+  keeps no time limit before [Launch tools with time limits](launch-tools-with-time-limits.md)
+  and stops nothing before [Stop every running tool](stop-every-running-tool.md).
+- A step's program is found as [Pipeline: commands](../../../docs/pipeline.md#commands)
+  says, a relative path from the directory the step runs in. The steps of a fixture
+  repository need programs that Linux, macOS and Windows all have, and `cargo` is one
+  wherever the tests run. The adapter's `test-tool` is built for the adapter's own tests:
+  cargo hands a test the binaries of its own package only.
+- The reason of a step that was not launched starts with the path it is about, so the
+  terminal's line reads
+  `check failed: not launched: /repository/scripts/check: Permission denied (os error 13)`.
 - `continual run ci ci` runs `ci` once: a pipeline is in a run once, however often the
   command names it.
 
