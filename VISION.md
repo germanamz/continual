@@ -38,7 +38,9 @@ check fails when what it checks is missing.
 Continual runs the repository's existing tools as steps, passes their output through untouched
 and judges each one by its exit code. Which tools run, with which arguments, is the
 repository's configuration, and so are the thresholds the tools enforce, such as a minimum
-coverage or no missed mutants in mutation testing, set through the tools' own flags.
+coverage or no missed mutants in mutation testing, set through the tools' own flags. A tool
+fails when it exits with any code but 0, unless the repository names that code as one that
+does not fail the step.
 
 ### Rules
 

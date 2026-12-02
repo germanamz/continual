@@ -34,7 +34,9 @@ a step whose filtered files are empty, so a tool sees exactly the files the mome
   run with no failed entry still passes.
 - `Outcome::MissingProgram` and `Outcome::NotLaunched` are the outcomes that could not run
   so far, and both are a command that could not be launched. A step whose files do not fit
-  the command line needs one of its own.
+  the command line needs one of its own. Each failed outcome holds its reason, which is
+  all a report has to say why the entry failed, so that one holds how many files the step
+  held.
 
 ## Behaviours to test
 

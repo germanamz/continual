@@ -1,6 +1,7 @@
 //! The verdict a run ends with.
 
 use super::entry::RunEntry;
+use super::outcome::Outcome;
 use super::skip::{Failure, Skip};
 
 /// How a run ended: what its entries add up to, which of them failed, which were
@@ -21,7 +22,7 @@ impl Verdict {
         let mut outcomes = failed.iter().map(|failure| &failure.outcome);
         let kind = if failed.is_empty() {
             VerdictKind::Passed
-        } else if outcomes.all(|outcome| outcome.has_run()) {
+        } else if outcomes.all(Outcome::has_run) {
             VerdictKind::Failed
         } else {
             VerdictKind::CouldNotRun

@@ -26,14 +26,16 @@ pub trait ToolRunner {
     /// ends.
     ///
     /// The future ends with how the command ended: [`Outcome::Passed`] when it
-    /// exited with code 0, [`Outcome::Failed`] when it exited with another code,
-    /// [`Outcome::Killed`] when it was killed before it exited, a request to stop
-    /// included, and [`Outcome::TimedOut`] when it was still running as its time
-    /// limit ended and was stopped. A command that could not be launched ran nothing
-    /// and wrote no line: it ends with [`Outcome::MissingProgram`] when its program
-    /// was not found, and with [`Outcome::NotLaunched`] when the program was found
-    /// and the launch failed all the same, as when the directory is not there or the
-    /// program may not be executed.
+    /// exited with code 0, [`Outcome::Failed`] with its exit code when it exited with
+    /// another code, [`Outcome::Killed`] when it was killed before it exited, a
+    /// request to stop included, and [`Outcome::TimedOut`] after the invocation's
+    /// time limit when it was still running as that limit ended and was stopped. A
+    /// command that could not be launched ran nothing and wrote no line: it ends
+    /// with [`Outcome::MissingProgram`], which names the command's program, when
+    /// that program was not found, and with [`Outcome::NotLaunched`] when the
+    /// program was found and the launch failed all the same, as when the directory
+    /// is not there or the program may not be executed. That outcome says why the
+    /// launch failed, in words a person reads, and never with an empty text.
     ///
     /// Commands run side by side: the future of one makes progress whatever the
     /// others do, and none waits for another to end.

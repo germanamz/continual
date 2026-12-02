@@ -1,7 +1,9 @@
 ---
 type: ticket
 title: Run pipelines from the command line
-blocks: tickets/first-release/2-pipeline/stop-a-run-on-ctrl-c
+blocks:
+  - tickets/first-release/2-pipeline/stop-a-run-on-ctrl-c
+  - tickets/let-a-step-name-the-exit-codes-that-do-not-fail-it
 parent: tickets/first-release/2-pipeline/story
 points: 3
 priority: high
@@ -35,16 +37,22 @@ adapters into the engine core.
   [output and exit codes](../../../docs/pipeline.md#output-and-exit-codes), and the command
   line maps each kind to its code.
 - The use case is `RunDriver` (`crates/cores/engine/src/pipeline/drive.rs`). It is built
-  with `ToolRunner` and the job limit of a workspace that sets no `jobs`, the number of
-  CPUs, and a workspace's `jobs` comes before that. `--jobs` has no way in yet, and giving
-  it one is this task's. `drive` takes the workspace, the pipelines asked for, the
-  directory the steps run in, the function the lines go to and the request to stop. The
-  use case's tests build the driver and call `drive` in one helper, `Stage::drive_with_jobs`
-  in `crates/cores/engine/tests/drive.rs`, and editing it is a guarded change (G5).
+  with `ToolRunner`, with `Report` and with the job limit of a workspace that sets no
+  `jobs`, the number of CPUs, and a workspace's `jobs` comes before that. `--jobs` has no
+  way in yet, and giving it one is this task's. `drive` takes the workspace, the pipelines
+  asked for, the directory the steps run in and the request to stop, and shows the run to
+  the report the driver was built with. The use case's tests build the driver and call
+  `drive` in one helper, `Stage::drive_with_jobs` in `crates/cores/engine/tests/drive.rs`,
+  and editing it is a guarded change (G5).
 - `drive` answers a run it does not drive with `DriveError`: `Plan`, which holds the
   `PlanError`, and `CheckSteps`, for a run that holds a check step, which nothing runs
   before [Run check steps](../3-built-in-checks/run-check-steps.md). Either is a run that
-  could not start.
+  could not start, and the use case tells the report nothing of it, so the command line
+  says why itself.
+- A missing program reaches the report as `Outcome::MissingProgram`, which names the
+  program and holds no `install`. How a step's `install` reaches the engine and the
+  report is undecided
+  ([Pipeline: open questions](../../../docs/pipeline.md#open-questions)).
 - The futures of `ToolRunner` and of `drive` are not `Send` and borrow what they are
   given, so the runtime executes a run on the thread that asks for it.
 - `continual run ci ci` runs `ci` once: a pipeline is in a run once, however often the

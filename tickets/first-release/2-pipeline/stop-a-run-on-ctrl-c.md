@@ -26,7 +26,8 @@ notes in [ports and adapters](../../../docs/pipeline.md#ports-and-adapters).
   stop as a future that ends once the run is to stop, and never otherwise. The composition
   root ends it from the signal. The use case then asks `ToolRunner::stop_all` and the run
   to stop, and returns a verdict of kind `VerdictKind::Interrupted`, which the command line
-  maps to exit code 130.
+  maps to exit code 130. It shows `Report` each tool the request stopped as a failure
+  whose outcome is killed, and then that verdict.
 
 ## Behaviours to test
 

@@ -31,6 +31,11 @@ The run rules at the end of [Pipeline: packages](../../../docs/pipeline.md#packa
   directory, and hands `ToolRunner` that directory with each command. A package's tool
   runs in the directory the root configuration registers the package under
   (`[workspace] packages`), so each entry's command takes the directory of its package.
+- `Report` gets each line with the `RunEntry` that wrote it
+  (`Report::pass_through` in `crates/cores/engine/src/pipeline/report.rs`), and that entry
+  names no package. Once an entry names its package, a report has it with every line, and
+  what the terminal writes before a line names the package too
+  ([Pipeline: output and exit codes](../../../docs/pipeline.md#output-and-exit-codes)).
 
 ## Behaviours to test
 
