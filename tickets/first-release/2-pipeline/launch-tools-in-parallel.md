@@ -26,8 +26,10 @@ as a future that hands over the lines its tool writes and ends with the tool's o
 
 - `ToolRunner` (`crates/cores/engine/src/pipeline/tool_runner.rs`) has two operations.
   `run` takes an `Invocation` and the function its lines go to, and hands over a boxed
-  future that ends with the entry's `Outcome`. `stop_all` asks every running command to
-  stop. The adapter implements both to compile, and what `stop_all` must do is
+  future that ends with the entry's `Outcome`. A failed outcome holds its reason, which
+  the adapter gives: the code a command exited with, the program that was not found, why
+  a launch failed, in words a person reads and never as an empty text, and the time limit
+  a command ran past. `stop_all` asks every running command to stop. The adapter implements both to compile, and what `stop_all` must do is
   [Stop every running tool](stop-every-running-tool.md)'s.
 - The contract suite, `tool_runner_contract` (`crates/cores/engine/src/testing.rs`), is one
   function of six parts, and the parts are private. Its last two are the time limit and
@@ -39,7 +41,7 @@ as a future that hands over the lines its tool writes and ends with the tool's o
 - The suite runs the commands of a `ContractCommands` record, each of which behaves in
   the one way the record states: one writes `one` with a line feed and `two` with none to
   standard output and `problem` to standard error and exits with code 0, one exits with
-  another code, one names a program that does not exist, one names a program that cannot
+  code 3 (`FAILING_EXIT_CODE`), one names a program that does not exist, one names a program that cannot
   be launched, and two write `started` and run on. The adapter's tests supply real
   programs that do so on Linux, macOS and Windows.
 - A line is handed over as the bytes the tool wrote, its line feed included, and the last

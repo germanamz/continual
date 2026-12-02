@@ -2,6 +2,10 @@
 //! of a port passes, and the fake that stands in for its adapter in the engine's own
 //! tests. Compiled only with the `testing` feature.
 
+mod report;
+
+pub use report::{FakeReport, Reported, Written, report_contract};
+
 use core::cell::{Cell, RefCell};
 use core::future::poll_fn;
 use core::task::{Context, Poll};
@@ -19,6 +23,9 @@ pub const SHORT_TIME_LIMIT: Duration = Duration::from_secs(1);
 /// none of them reaches it.
 const GENEROUS_TIME_LIMIT: Duration = Duration::from_mins(10);
 
+/// The code the command of [`tool_runner_contract`] that fails exits with.
+pub const FAILING_EXIT_CODE: i32 = 3;
+
 /// The commands [`tool_runner_contract`] runs. Whoever runs the suite supplies commands
 /// that behave as each field says, with whatever stands for a program on its side: a
 /// script for a fake, a real program for an adapter that launches one.
@@ -29,7 +36,7 @@ pub struct ContractCommands {
     /// Writes `one` with a line feed and then `two` with none to standard output, and
     /// `problem` with a line feed to standard error, and exits with code 0.
     pub passes: Command,
-    /// Exits with a code other than 0.
+    /// Exits with code [`FAILING_EXIT_CODE`].
     pub fails: Command,
     /// Names a program that does not exist.
     pub is_missing: Command,
@@ -48,10 +55,11 @@ pub struct ContractCommands {
 /// builds anew for each part, with the commands `commands` supplies.
 ///
 /// A runner hands over what a command writes, line by line with its stream, and ends
-/// a command with how it ended: passed, failed, missing program or not launched. It
-/// ends a command that outlasts its time limit as timed out, with the lines written
-/// before. It runs commands side by side, and it ends every running command as killed
-/// once it is asked to stop.
+/// a command with how it ended: passed, failed with its exit code, missing program
+/// with the program, or not launched with why. It ends a command that outlasts its
+/// time limit as timed out after that limit, with the lines written before. It runs
+/// commands side by side, and it ends every running command as killed once it is
+/// asked to stop.
 ///
 /// # Panics
 ///
@@ -237,20 +245,22 @@ async fn fails_a_command_that_exits_with_another_code(
 ) {
     let fails = invocation(&commands.fails, commands, GENEROUS_TIME_LIMIT);
     let (outcome, _) = run_to_its_end(tools, fails).await;
+    let exit_code = FAILING_EXIT_CODE;
     assert_eq!(
         outcome,
-        Outcome::Failed,
-        "a command that exits with a code other than 0 fails"
+        Outcome::Failed { exit_code },
+        "a command that exits with a code other than 0 fails with that code"
     );
 }
 
 async fn finds_no_program_that_does_not_exist(tools: &dyn ToolRunner, commands: &ContractCommands) {
     let is_missing = invocation(&commands.is_missing, commands, GENEROUS_TIME_LIMIT);
     let (outcome, lines) = run_to_its_end(tools, is_missing).await;
+    let program = commands.is_missing.program.clone();
     assert_eq!(
         outcome,
-        Outcome::MissingProgram,
-        "a command whose program does not exist ends as a missing program"
+        Outcome::MissingProgram { program },
+        "a command whose program does not exist ends as a missing program, with the program"
     );
     assert_eq!(lines, [], "a program that does not exist writes no line");
 }
@@ -261,11 +271,10 @@ async fn launches_no_command_that_cannot_be_launched(
 ) {
     let cannot = invocation(&commands.cannot_be_launched, commands, GENEROUS_TIME_LIMIT);
     let (outcome, lines) = run_to_its_end(tools, cannot).await;
-    assert_eq!(
-        outcome,
-        Outcome::NotLaunched,
-        "a command that cannot be launched ends as not launched"
-    );
+    let Outcome::NotLaunched { reason } = outcome else {
+        panic!("a command that cannot be launched ends as not launched, got: {outcome:?}");
+    };
+    assert_ne!(reason, "", "a command that is not launched ends with why");
     assert_eq!(lines, [], "a command that is not launched writes no line");
 }
 
@@ -276,10 +285,11 @@ async fn ends_a_command_at_its_time_limit(tools: &dyn ToolRunner, commands: &Con
         SHORT_TIME_LIMIT,
     );
     let (outcome, lines) = run_to_its_end(tools, outlasts).await;
+    let after = SHORT_TIME_LIMIT;
     assert_eq!(
         outcome,
-        Outcome::TimedOut,
-        "a command still running as its time limit ends is timed out"
+        Outcome::TimedOut { after },
+        "a command still running as its time limit ends is timed out after that limit"
     );
     assert_eq!(
         written_to(&lines, OutputStream::StandardOutput),

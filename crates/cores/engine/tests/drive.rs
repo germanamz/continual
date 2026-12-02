@@ -1,7 +1,7 @@
 //! Behaviour of the [`RunDriver`]: the use case that plans a run and drives it through
 //! the tool runner, as many entries at once as the job limit allows.
 
-use core::cell::{Cell, RefCell};
+use core::cell::Cell;
 use core::error::Error;
 use core::future::{Future, poll_fn};
 use core::num::NonZeroUsize;
@@ -14,7 +14,9 @@ use continual_engine::pipeline::{
     DriveError, Invocation, Outcome, OutputLine, OutputStream, PlanError, RunDriver, RunEntry,
     RunRequest, Verdict, VerdictKind,
 };
+use continual_engine::pipeline::{Failure, Skip, SkippedBy, SkippingEntry};
 use continual_engine::testing::FakeToolRunner;
+use continual_engine::testing::{FakeReport, Reported};
 use continual_engine::workspace::{
     CheckEntry, Command, ConfigInput, EntryInput, Located, Location, PipelineInput, StepInput,
     Workspace,
@@ -163,12 +165,11 @@ fn programs(invocations: &[Invocation]) -> Vec<String> {
 }
 
 /// What a test hands the use case and reads back from it: the workspace, the fake
-/// tools, the lines the use case has handed over and the request to stop.
+/// tools, the fake report the use case shows the run to and the request to stop.
 struct Stage {
     workspace: Workspace,
     tools: FakeToolRunner,
-    /// Each line handed over so far, as `pipeline/step stream: text`.
-    lines: RefCell<Vec<String>>,
+    report: FakeReport,
     is_asked_to_stop: Cell<bool>,
 }
 
@@ -182,7 +183,7 @@ impl Stage {
         Self {
             workspace,
             tools: FakeToolRunner::default(),
-            lines: RefCell::new(Vec::new()),
+            report: FakeReport::default(),
             is_asked_to_stop: Cell::new(false),
         }
     }
@@ -208,24 +209,12 @@ impl Stage {
                 asked,
                 directory: Path::new(DIRECTORY),
             };
-            let take = |entry: &RunEntry, line: OutputLine| self.take(entry, &line);
-            let driver = RunDriver::new(&self.tools, jobs);
-            driver.drive(request, &take, self.stop_request()).await
+            let driver = RunDriver::new(&self.tools, &self.report, jobs);
+            driver.drive(request, self.stop_request()).await
         });
         let mut driving = Driving { turns, ended: None };
         driving.turn();
         driving
-    }
-
-    /// Keeps `line`, which the use case handed over as a line of `entry`.
-    fn take(&self, entry: &RunEntry, line: &OutputLine) {
-        let stream = match line.stream {
-            OutputStream::StandardOutput => "output",
-            OutputStream::StandardError => "error",
-        };
-        let text = String::from_utf8_lossy(&line.bytes);
-        let line = format!("{} {stream}: {text}", label(entry));
-        self.lines.borrow_mut().push(line);
     }
 
     /// The request to stop as the use case gets it: a future that ends once the test
@@ -252,8 +241,69 @@ impl Stage {
         }
     }
 
+    /// Each line the report was given to pass through so far, as
+    /// `pipeline/step stream: text`.
     fn lines(&self) -> Vec<String> {
-        self.lines.borrow().clone()
+        let reported = self.report.reported();
+        let lines = reported.iter().filter_map(|reported| match reported {
+            Reported::Line { entry, line } => Some(line_text(entry, line)),
+            Reported::Entries(_) | Reported::Failure(_) | Reported::Verdict(_) => None,
+        });
+        lines.collect()
+    }
+
+    /// Everything the report was told so far, in the order told, as [`reported_text`]
+    /// gives each.
+    fn reported(&self) -> Vec<String> {
+        let reported = self.report.reported();
+        reported.iter().map(reported_text).collect()
+    }
+
+    /// Each failure the report was shown so far, as [`failure_text`] gives it.
+    fn failures(&self) -> Vec<String> {
+        let reported = self.report.reported();
+        let failures = reported.iter().filter_map(|reported| match reported {
+            Reported::Failure(failure) => Some(failure_text(failure)),
+            Reported::Entries(_) | Reported::Line { .. } | Reported::Verdict(_) => None,
+        });
+        failures.collect()
+    }
+
+    /// Each verdict the report was shown so far.
+    fn verdicts(&self) -> Vec<Verdict> {
+        let reported = self.report.reported();
+        let verdicts = reported.into_iter().filter_map(|reported| match reported {
+            Reported::Verdict(verdict) => Some(verdict),
+            Reported::Entries(_) | Reported::Line { .. } | Reported::Failure(_) => None,
+        });
+        verdicts.collect()
+    }
+}
+
+/// A line of `entry` as `pipeline/step stream: text`.
+fn line_text(entry: &RunEntry, line: &OutputLine) -> String {
+    let stream = match line.stream {
+        OutputStream::StandardOutput => "output",
+        OutputStream::StandardError => "error",
+    };
+    let text = String::from_utf8_lossy(&line.bytes);
+    format!("{} {stream}: {text}", label(entry))
+}
+
+/// A failed entry as `pipeline/step failed: outcome`.
+fn failure_text(failure: &Failure) -> String {
+    format!("{} failed: {:?}", label(&failure.entry), failure.outcome)
+}
+
+/// One thing a report was told: the entries of the run as `entries: [pipeline/step]`,
+/// a line as [`line_text`] gives it, a failure as [`failure_text`] gives it, and the
+/// verdict as `verdict: kind`.
+fn reported_text(reported: &Reported) -> String {
+    match reported {
+        Reported::Entries(entries) => format!("entries: {:?}", labels(entries)),
+        Reported::Line { entry, line } => line_text(entry, line),
+        Reported::Failure(failure) => failure_text(failure),
+        Reported::Verdict(verdict) => format!("verdict: {:?}", verdict.kind()),
     }
 }
 
@@ -503,7 +553,7 @@ fn quick_after_fmt_ended_with(outcome: Outcome) -> (Verdict, Vec<Invocation>) {
 
 #[test]
 fn an_entry_whose_tool_fails_fails_and_what_waits_for_it_never_runs() {
-    let (verdict, invocations) = quick_after_fmt_ended_with(Outcome::Failed);
+    let (verdict, invocations) = quick_after_fmt_ended_with(Outcome::Failed { exit_code: 1 });
     assert_eq!(verdict.kind(), VerdictKind::Failed);
     assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
     assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
@@ -512,7 +562,9 @@ fn an_entry_whose_tool_fails_fails_and_what_waits_for_it_never_runs() {
 
 #[test]
 fn an_entry_whose_tool_timed_out_is_recorded_as_timed_out() {
-    let (verdict, _) = quick_after_fmt_ended_with(Outcome::TimedOut);
+    let (verdict, _) = quick_after_fmt_ended_with(Outcome::TimedOut {
+        after: Duration::from_mins(30),
+    });
     assert_eq!(verdict.kind(), VerdictKind::Failed);
     assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
     assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
@@ -528,7 +580,9 @@ fn an_entry_whose_tool_was_killed_is_recorded_as_killed() {
 
 #[test]
 fn an_entry_whose_program_is_missing_is_recorded_as_could_not_run() {
-    let (verdict, _) = quick_after_fmt_ended_with(Outcome::MissingProgram);
+    let (verdict, _) = quick_after_fmt_ended_with(Outcome::MissingProgram {
+        program: "fmt".to_owned(),
+    });
     assert_eq!(verdict.kind(), VerdictKind::CouldNotRun);
     assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
     assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
@@ -536,7 +590,9 @@ fn an_entry_whose_program_is_missing_is_recorded_as_could_not_run() {
 
 #[test]
 fn an_entry_whose_command_was_not_launched_is_recorded_as_could_not_run() {
-    let (verdict, _) = quick_after_fmt_ended_with(Outcome::NotLaunched);
+    let (verdict, _) = quick_after_fmt_ended_with(Outcome::NotLaunched {
+        reason: "permission denied".to_owned(),
+    });
     assert_eq!(verdict.kind(), VerdictKind::CouldNotRun);
     assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
     assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
@@ -548,8 +604,10 @@ fn entries_that_end_in_one_turn_are_recorded_in_the_order_they_started() {
     let mut driving = stage.drive(&["ci"]);
     stage.pass(["fmt"]);
     driving.turn();
-    stage.tools.end("conventions", Outcome::Failed);
-    stage.tools.end("clippy", Outcome::Failed);
+    stage
+        .tools
+        .end("conventions", Outcome::Failed { exit_code: 1 });
+    stage.tools.end("clippy", Outcome::Failed { exit_code: 1 });
     driving.turn();
     let verdict = driving.verdict();
     assert_eq!(labels(verdict.failed()), ["ci/clippy", "ci/conventions"]);
@@ -669,4 +727,209 @@ fn the_errors_of_driving_a_run_are_standard_errors() {
     let unknown = PlanError::UnknownPipelines { names: Vec::new() };
     let error: Box<dyn Error> = Box::new(DriveError::Plan(unknown));
     assert!(error.source().is_none());
+}
+
+#[test]
+fn the_report_is_given_the_entries_of_a_run_before_anything_else() {
+    let stage = Stage::of(config([("quick", quick())]));
+    let driving = stage.drive(&["quick"]);
+    assert_eq!(
+        stage.reported(),
+        [r#"entries: ["quick/fmt", "quick/conventions"]"#]
+    );
+    assert!(!driving.has_ended());
+}
+
+#[test]
+fn a_failed_entry_is_reported_with_its_exit_code_as_soon_as_its_tool_ends() {
+    let stage = Stage::of(config([("ci", ci())]));
+    let mut driving = stage.drive(&["ci"]);
+    stage.pass(["fmt"]);
+    driving.turn();
+    stage
+        .tools
+        .end("clippy", Outcome::Failed { exit_code: 101 });
+    driving.turn();
+    assert_eq!(
+        stage.failures(),
+        ["ci/clippy failed: Failed { exit_code: 101 }"]
+    );
+    assert_eq!(stage.tools.running(), ["conventions"]);
+}
+
+/// The failures the report was shown in a run of [`quick`] whose starting entry the
+/// runner ended with `outcome`.
+fn failures_after_fmt_ended_with(outcome: Outcome) -> Vec<String> {
+    let stage = Stage::of(config([("quick", quick())]));
+    let mut driving = stage.drive(&["quick"]);
+    stage.tools.end("fmt", outcome);
+    driving.turn();
+    stage.failures()
+}
+
+#[test]
+fn an_entry_that_timed_out_is_reported_with_the_time_limit_it_ran_past() {
+    let after = Duration::from_mins(30);
+    let failures = failures_after_fmt_ended_with(Outcome::TimedOut { after });
+    assert_eq!(failures, ["quick/fmt failed: TimedOut { after: 1800s }"]);
+}
+
+#[test]
+fn an_entry_whose_program_is_missing_is_reported_with_the_program() {
+    let program = "fmt".to_owned();
+    let failures = failures_after_fmt_ended_with(Outcome::MissingProgram { program });
+    assert_eq!(
+        failures,
+        [r#"quick/fmt failed: MissingProgram { program: "fmt" }"#]
+    );
+}
+
+#[test]
+fn an_entry_whose_command_was_not_launched_is_reported_with_why() {
+    let reason = "permission denied".to_owned();
+    let failures = failures_after_fmt_ended_with(Outcome::NotLaunched { reason });
+    assert_eq!(
+        failures,
+        [r#"quick/fmt failed: NotLaunched { reason: "permission denied" }"#]
+    );
+}
+
+#[test]
+fn an_entry_that_passed_is_not_reported_as_a_failure() {
+    let stage = Stage::of(config([("quick", quick())]));
+    let mut driving = stage.drive(&["quick"]);
+    stage.pass(["fmt", "conventions"]);
+    driving.turn();
+    assert_eq!(driving.verdict().kind(), VerdictKind::Passed);
+    assert_eq!(stage.failures(), [""; 0]);
+}
+
+#[test]
+fn a_run_is_reported_in_order_its_entries_then_each_line_and_failure_and_last_its_verdict() {
+    let stage = Stage::of(config([("lint", single("clippy"))]));
+    let mut driving = stage.drive(&["lint"]);
+    let error = OutputStream::StandardError;
+    stage.tools.write("clippy", error, b"error: unused\n");
+    stage
+        .tools
+        .end("clippy", Outcome::Failed { exit_code: 101 });
+    driving.turn();
+    assert_eq!(
+        stage.reported(),
+        [
+            r#"entries: ["lint/clippy"]"#,
+            "lint/clippy error: error: unused\n",
+            "lint/clippy failed: Failed { exit_code: 101 }",
+            "verdict: Failed",
+        ]
+    );
+}
+
+#[test]
+fn the_report_is_shown_the_verdict_the_run_ends_with_once() {
+    let stage = Stage::of(config([("quick", quick())]));
+    let mut driving = stage.drive(&["quick"]);
+    stage.tools.end("fmt", Outcome::Failed { exit_code: 1 });
+    driving.turn();
+    assert_eq!(stage.verdicts(), [driving.verdict().clone()]);
+}
+
+/// The `ci` pipeline of the design's example of skipped entries: `clippy` and
+/// `conventions` each wait for `fmt`, `test` waits for both, and every entry is
+/// required.
+fn strict_ci() -> PipelineInput {
+    pipeline(
+        &[],
+        [
+            entry("fmt", &[]),
+            entry("clippy", &["fmt"]),
+            entry("conventions", &["fmt"]),
+            entry("test", &["clippy", "conventions"]),
+        ],
+    )
+}
+
+/// The failed entries that `skip` waits for, each as [`failure_text`] gives it.
+fn failures_behind(skip: &Skip) -> Vec<String> {
+    let SkippedBy::Entries(by) = &skip.by else {
+        panic!("the pipeline of the entry started, got: {:?}", skip.by);
+    };
+    let failures = by.iter().map(|skipping| match skipping {
+        SkippingEntry::Failed(failure) => failure_text(failure),
+        SkippingEntry::Skipped { entry, .. } => panic!("{} should have failed", label(entry)),
+    });
+    failures.collect()
+}
+
+#[test]
+fn a_skipped_entry_is_reported_with_the_verdict_and_every_failure_behind_it_with_its_reason() {
+    let stage = Stage::of(config([("ci", strict_ci())]));
+    let mut driving = stage.drive(&["ci"]);
+    stage.pass(["fmt"]);
+    driving.turn();
+    stage
+        .tools
+        .end("clippy", Outcome::Failed { exit_code: 101 });
+    driving.turn();
+    stage
+        .tools
+        .end("conventions", Outcome::Failed { exit_code: 1 });
+    driving.turn();
+    let verdicts = stage.verdicts();
+    let [verdict] = verdicts.as_slice() else {
+        panic!("the report should have one verdict, got: {verdicts:?}");
+    };
+    let [skip] = verdict.skips() else {
+        panic!("one entry should be skipped, got: {:?}", verdict.skips());
+    };
+    assert_eq!(label(&skip.entry), "ci/test");
+    assert_eq!(
+        failures_behind(skip),
+        [
+            "ci/clippy failed: Failed { exit_code: 101 }",
+            "ci/conventions failed: Failed { exit_code: 1 }",
+        ]
+    );
+}
+
+#[test]
+fn a_run_with_nothing_to_run_is_reported_with_no_entries_and_its_verdict() {
+    let stage = Stage::of(config([("ci", ci())]));
+    let _driving = stage.drive(&[]);
+    assert_eq!(stage.reported(), ["entries: []", "verdict: Passed"]);
+}
+
+#[test]
+fn a_run_that_cannot_be_planned_is_not_reported() {
+    let stage = Stage::of(config([("ci", ci())]));
+    let driving = stage.drive(&["lnt"]);
+    assert!(matches!(driving.error(), DriveError::Plan(_)));
+    assert_eq!(stage.reported(), [""; 0]);
+}
+
+#[test]
+fn a_run_refused_for_its_check_steps_is_not_reported() {
+    let stage = with_a_check_step();
+    let driving = stage.drive(&["quick"]);
+    assert!(matches!(driving.error(), DriveError::CheckSteps { .. }));
+    assert_eq!(stage.reported(), [""; 0]);
+}
+
+#[test]
+fn an_interrupted_run_is_reported_with_each_tool_it_stopped_as_killed() {
+    let stage = Stage::of(config([("ci", ci())]));
+    let mut driving = stage.drive(&["ci"]);
+    stage.pass(["fmt"]);
+    driving.turn();
+    stage.ask_to_stop();
+    driving.turn();
+    assert_eq!(
+        stage.reported(),
+        [
+            r#"entries: ["ci/fmt", "ci/clippy", "ci/conventions", "ci/test"]"#,
+            "ci/clippy failed: Killed",
+            "ci/conventions failed: Killed",
+            "verdict: Interrupted",
+        ]
+    );
 }

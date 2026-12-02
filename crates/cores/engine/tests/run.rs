@@ -1,6 +1,8 @@
 //! Behaviour of a [`Run`]: the pipelines it plans, the order their entries become ready
 //! in, what a failure skips, and the verdict it ends with.
 
+use core::time::Duration;
+
 use continual_engine::pipeline::{
     Failure, Outcome, PlanError, Run, RunEntry, Skip, SkippedBy, SkippingEntry, SkippingPipeline,
     Verdict, VerdictKind,
@@ -8,6 +10,23 @@ use continual_engine::pipeline::{
 use continual_engine::workspace::{
     Command, ConfigInput, EntryInput, Located, Location, PipelineInput, StepInput, Workspace,
 };
+
+/// The time limit of each step of these tests that timed out.
+const TIME_LIMIT: Duration = Duration::from_secs(90);
+
+/// How a step ended whose program, `program`, was not found.
+fn missing_program(program: &str) -> Outcome {
+    Outcome::MissingProgram {
+        program: program.to_owned(),
+    }
+}
+
+/// How a step ended whose program was found and may not be executed.
+fn not_launched() -> Outcome {
+    Outcome::NotLaunched {
+        reason: "permission denied".to_owned(),
+    }
+}
 
 /// Where every item of these tests is written: a run reads no location.
 fn here() -> Location {
@@ -494,7 +513,7 @@ fn a_failed_entry_that_is_not_required_lets_the_entries_that_wait_for_it_start()
     run.start_ready();
     run.pass(["lint/fmt"]);
     run.start_ready();
-    run.finish("lint/conventions", Outcome::Failed);
+    run.finish("lint/conventions", Outcome::Failed { exit_code: 1 });
     assert_eq!(run.start_ready(), ["lint/clippy"]);
 }
 
@@ -505,7 +524,7 @@ fn a_run_with_a_failed_entry_fails_though_the_entry_is_not_required() {
     run.start_ready();
     run.pass(["ci/fmt"]);
     run.start_ready();
-    run.finish("ci/conventions", Outcome::Failed);
+    run.finish("ci/conventions", Outcome::Failed { exit_code: 1 });
     run.pass(["ci/clippy"]);
     run.start_ready();
     run.pass(["ci/test"]);
@@ -524,9 +543,9 @@ fn the_verdict_names_the_failed_entries_in_the_order_they_failed() {
     ]);
     let mut run = Driver::plan(&workspace, &["build", "lint", "quick"]);
     run.start_ready();
-    run.finish("quick/fmt", Outcome::Failed);
+    run.finish("quick/fmt", Outcome::Failed { exit_code: 1 });
     run.pass(["lint/clippy"]);
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     let verdict = run.verdict();
     assert_eq!(labels(verdict.failed()), ["quick/fmt", "build/compile"]);
 }
@@ -536,7 +555,7 @@ fn a_failed_required_entry_skips_every_entry_downstream_of_it() {
     let workspace = workspace([("ci", ci())]);
     let mut run = Driver::plan(&workspace, &["ci"]);
     run.start_ready();
-    run.finish("ci/fmt", Outcome::Failed);
+    run.finish("ci/fmt", Outcome::Failed { exit_code: 1 });
     assert_eq!(run.start_ready(), [""; 0]);
     let verdict = run.verdict();
     assert_eq!(labels(verdict.failed()), ["ci/fmt"]);
@@ -553,7 +572,7 @@ fn a_failed_required_entry_skips_no_entry_that_does_not_wait_for_it() {
     run.start_ready();
     run.pass(["ci/fmt"]);
     run.start_ready();
-    run.finish("ci/clippy", Outcome::Failed);
+    run.finish("ci/clippy", Outcome::Failed { exit_code: 1 });
     assert!(!run.has_ended());
     run.pass(["ci/conventions"]);
     let verdict = run.verdict();
@@ -577,7 +596,7 @@ fn an_entry_is_skipped_when_one_of_the_entries_it_waits_for_fails_as_required() 
     run.start_ready();
     run.pass(["build/fetch"]);
     run.start_ready();
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     run.pass(["build/generate"]);
     assert_eq!(run.start_ready(), [""; 0]);
     assert_eq!(labels(run.verdict().skipped()), ["build/link"]);
@@ -598,7 +617,7 @@ fn a_failed_pipeline_skips_every_pipeline_that_depends_on_it() {
     ]);
     let mut run = Driver::plan(&workspace, &["release"]);
     run.start_ready();
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     assert_eq!(run.start_ready(), [""; 0]);
     let verdict = run.verdict();
     assert_eq!(labels(verdict.failed()), ["build/compile"]);
@@ -614,7 +633,7 @@ fn a_pipeline_that_failed_in_an_entry_that_is_not_required_skips_the_pipelines_t
     let workspace = workspace([("lint", lint), ("ci", single("test", &["lint"]))]);
     let mut run = Driver::plan(&workspace, &["ci"]);
     run.start_ready();
-    run.finish("lint/clippy", Outcome::Failed);
+    run.finish("lint/clippy", Outcome::Failed { exit_code: 1 });
     assert_eq!(run.start_ready(), [""; 0]);
     assert_eq!(labels(run.verdict().skipped()), ["ci/test"]);
 }
@@ -628,7 +647,7 @@ fn a_skipped_pipeline_with_no_entries_skips_the_pipelines_that_depend_on_it() {
     ]);
     let mut run = Driver::plan(&workspace, &["ci"]);
     run.start_ready();
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     assert_eq!(run.start_ready(), [""; 0]);
     assert_eq!(labels(run.verdict().skipped()), ["ci/test"]);
 }
@@ -642,7 +661,7 @@ fn a_failed_pipeline_skips_no_pipeline_that_does_not_depend_on_it() {
     ]);
     let mut run = Driver::plan(&workspace, &["ci", "quick"]);
     run.start_ready();
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     run.pass(["quick/fmt"]);
     assert_eq!(run.start_ready(), ["quick/conventions"]);
     run.pass(["quick/conventions"]);
@@ -658,8 +677,8 @@ fn the_verdict_names_the_skipped_entries_in_the_order_of_the_run() {
     ]);
     let mut run = Driver::plan(&workspace, &["ci", "quick"]);
     run.start_ready();
-    run.finish("quick/fmt", Outcome::Failed);
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("quick/fmt", Outcome::Failed { exit_code: 1 });
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         labels(run.verdict().skipped()),
         ["ci/test", "quick/conventions"]
@@ -677,7 +696,7 @@ fn verdict_of_quick_after(outcome: Outcome) -> Verdict {
 
 #[test]
 fn a_tool_that_timed_out_counts_as_failed() {
-    let verdict = verdict_of_quick_after(Outcome::TimedOut);
+    let verdict = verdict_of_quick_after(Outcome::TimedOut { after: TIME_LIMIT });
     assert_eq!(verdict.kind(), VerdictKind::Failed);
     assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
     assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
@@ -693,7 +712,7 @@ fn a_tool_that_was_killed_counts_as_failed() {
 
 #[test]
 fn a_missing_program_counts_as_could_not_run() {
-    let verdict = verdict_of_quick_after(Outcome::MissingProgram);
+    let verdict = verdict_of_quick_after(missing_program("fmt"));
     assert_eq!(verdict.kind(), VerdictKind::CouldNotRun);
     assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
     assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
@@ -708,9 +727,9 @@ fn a_run_with_an_entry_that_could_not_run_could_not_run_whatever_else_failed() {
     ]);
     let mut run = Driver::plan(&workspace, &["build", "lint", "quick"]);
     run.start_ready();
-    run.finish("build/compile", Outcome::Failed);
-    run.finish("lint/clippy", Outcome::MissingProgram);
-    run.finish("quick/fmt", Outcome::TimedOut);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
+    run.finish("lint/clippy", missing_program("clippy"));
+    run.finish("quick/fmt", Outcome::TimedOut { after: TIME_LIMIT });
     let verdict = run.verdict();
     assert_eq!(verdict.kind(), VerdictKind::CouldNotRun);
     assert_eq!(
@@ -725,7 +744,7 @@ fn recording_an_outcome_for_an_entry_that_has_ended_panics() {
     let workspace = workspace([("quick", quick())]);
     let mut run = planned(&workspace, &["quick"]);
     let entry = run.start_next().expect("the starting entry is ready");
-    run.record(&entry, Outcome::Failed);
+    run.record(&entry, Outcome::Failed { exit_code: 1 });
     run.record(&entry, Outcome::Passed);
 }
 
@@ -820,10 +839,10 @@ fn a_run_asked_to_stop_is_interrupted_though_its_running_entries_pass() {
 fn a_run_asked_to_stop_is_interrupted_though_an_entry_could_not_run() {
     let workspace = release_after_ci();
     let (mut run, clippy) = release_with_clippy_running(&workspace);
-    run.record(&clippy, Outcome::MissingProgram);
+    run.record(&clippy, missing_program("clippy"));
     let conventions = run.start_next().expect("conventions is ready");
     run.stop();
-    run.record(&conventions, Outcome::Failed);
+    run.record(&conventions, Outcome::Failed { exit_code: 1 });
     let verdict = run.verdict().expect("the run has ended");
     assert_eq!(verdict.kind(), VerdictKind::Interrupted);
     assert_eq!(labels(verdict.failed()), ["ci/clippy", "ci/conventions"]);
@@ -848,7 +867,7 @@ fn asking_a_run_that_has_ended_to_stop_changes_nothing() {
     let workspace = workspace([("quick", quick())]);
     let mut run = planned(&workspace, &["quick"]);
     let fmt = run.start_next().expect("the starting entry is ready");
-    run.record(&fmt, Outcome::Failed);
+    run.record(&fmt, Outcome::Failed { exit_code: 1 });
     let ended = run.verdict();
     run.stop();
     assert_eq!(run.verdict(), ended);
@@ -862,7 +881,7 @@ fn asking_a_run_that_has_ended_to_stop_changes_nothing() {
 fn a_run_lists_its_entries_in_its_order_whatever_has_become_of_them() {
     let workspace = release_after_ci();
     let (mut run, clippy) = release_with_clippy_running(&workspace);
-    run.record(&clippy, Outcome::Failed);
+    run.record(&clippy, Outcome::Failed { exit_code: 1 });
     let entries: Vec<String> = run.entries().map(label).collect();
     assert_eq!(
         entries,
@@ -878,7 +897,7 @@ fn a_run_lists_its_entries_in_its_order_whatever_has_become_of_them() {
 
 #[test]
 fn a_command_that_was_not_launched_counts_as_could_not_run() {
-    let verdict = verdict_of_quick_after(Outcome::NotLaunched);
+    let verdict = verdict_of_quick_after(not_launched());
     assert_eq!(verdict.kind(), VerdictKind::CouldNotRun);
     assert_eq!(labels(verdict.failed()), ["quick/fmt"]);
     assert_eq!(labels(verdict.skipped()), ["quick/conventions"]);
@@ -962,11 +981,11 @@ fn a_skipped_entry_names_the_failed_required_entry_it_waits_for_with_its_outcome
     run.start_ready();
     run.pass(["ci/fmt"]);
     run.start_ready();
-    run.finish("ci/clippy", Outcome::TimedOut);
+    run.finish("ci/clippy", Outcome::TimedOut { after: TIME_LIMIT });
     run.pass(["ci/conventions"]);
     assert_eq!(
         skips(&run.verdict()),
-        ["ci/test: waits for [ci/clippy (TimedOut)]"]
+        ["ci/test: waits for [ci/clippy (TimedOut { after: 90s })]"]
     );
 }
 
@@ -977,11 +996,11 @@ fn an_entry_that_waits_for_two_failed_required_entries_names_both_in_the_order_t
     run.start_ready();
     run.pass(["ci/fmt"]);
     run.start_ready();
-    run.finish("ci/conventions", Outcome::Failed);
+    run.finish("ci/conventions", Outcome::Failed { exit_code: 1 });
     run.finish("ci/clippy", Outcome::Killed);
     assert_eq!(
         skips(&run.verdict()),
-        ["ci/test: waits for [ci/conventions (Failed), ci/clippy (Killed)]"]
+        ["ci/test: waits for [ci/conventions (Failed { exit_code: 1 }), ci/clippy (Killed)]"]
     );
 }
 
@@ -990,13 +1009,13 @@ fn an_entry_skipped_through_a_skipped_entry_names_it_and_what_skips_it_down_to_t
     let workspace = workspace([("ci", ci())]);
     let mut run = Driver::plan(&workspace, &["ci"]);
     run.start_ready();
-    run.finish("ci/fmt", Outcome::Failed);
+    run.finish("ci/fmt", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         skips(&run.verdict()),
         [
-            "ci/clippy: waits for [ci/fmt (Failed)]",
-            "ci/conventions: waits for [ci/fmt (Failed)]",
-            "ci/test: waits for [ci/clippy: waits for [ci/fmt (Failed)]]",
+            "ci/clippy: waits for [ci/fmt (Failed { exit_code: 1 })]",
+            "ci/conventions: waits for [ci/fmt (Failed { exit_code: 1 })]",
+            "ci/test: waits for [ci/clippy: waits for [ci/fmt (Failed { exit_code: 1 })]]",
         ]
     );
 }
@@ -1006,13 +1025,13 @@ fn an_entry_that_reaches_one_failure_along_two_paths_names_both_paths() {
     let workspace = workspace([("ci", strict_ci())]);
     let mut run = Driver::plan(&workspace, &["ci"]);
     run.start_ready();
-    run.finish("ci/fmt", Outcome::Failed);
+    run.finish("ci/fmt", Outcome::Failed { exit_code: 1 });
     let skips = skips(&run.verdict());
     assert_eq!(
         skips.last().map(String::as_str),
         Some(
-            "ci/test: waits for [ci/clippy: waits for [ci/fmt (Failed)], \
-             ci/conventions: waits for [ci/fmt (Failed)]]"
+            "ci/test: waits for [ci/clippy: waits for [ci/fmt (Failed { exit_code: 1 })], \
+             ci/conventions: waits for [ci/fmt (Failed { exit_code: 1 })]]"
         )
     );
 }
@@ -1031,13 +1050,13 @@ fn paths_to_one_failure_come_in_the_order_the_entry_lists_what_it_waits_for() {
     let workspace = workspace([("lint", lint)]);
     let mut run = Driver::plan(&workspace, &["lint"]);
     run.start_ready();
-    run.finish("lint/fmt", Outcome::Failed);
+    run.finish("lint/fmt", Outcome::Failed { exit_code: 1 });
     let skips = skips(&run.verdict());
     assert_eq!(
         skips.last().map(String::as_str),
         Some(
-            "lint/test: waits for [lint/conventions: waits for [lint/fmt (Failed)], \
-             lint/clippy: waits for [lint/fmt (Failed)], lint/fmt (Failed)]"
+            "lint/test: waits for [lint/conventions: waits for [lint/fmt (Failed { exit_code: 1 })], \
+             lint/clippy: waits for [lint/fmt (Failed { exit_code: 1 })], lint/fmt (Failed { exit_code: 1 })]"
         )
     );
 }
@@ -1060,14 +1079,14 @@ fn skipped_entries_behind_a_skip_come_in_the_order_of_the_first_failure_behind_e
     run.start_ready();
     run.pass(["build/fetch"]);
     run.start_ready();
-    run.finish("build/generate", Outcome::Failed);
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/generate", Outcome::Failed { exit_code: 1 });
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     let skips = skips(&run.verdict());
     assert_eq!(
         skips.last().map(String::as_str),
         Some(
-            "build/package: waits for [build/document: waits for [build/generate (Failed)], \
-             build/link: waits for [build/compile (Failed)]]"
+            "build/package: waits for [build/document: waits for [build/generate (Failed { exit_code: 1 })], \
+             build/link: waits for [build/compile (Failed { exit_code: 1 })]]"
         )
     );
 }
@@ -1088,11 +1107,11 @@ fn a_failed_entry_that_is_not_required_is_behind_no_skip_in_its_own_pipeline() {
     run.start_ready();
     run.pass(["lint/fmt"]);
     run.start_ready();
-    run.finish("lint/conventions", Outcome::Failed);
-    run.finish("lint/clippy", Outcome::Failed);
+    run.finish("lint/conventions", Outcome::Failed { exit_code: 1 });
+    run.finish("lint/clippy", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         skips(&run.verdict()),
-        ["lint/test: waits for [lint/clippy (Failed)]"]
+        ["lint/test: waits for [lint/clippy (Failed { exit_code: 1 })]"]
     );
 }
 
@@ -1105,10 +1124,10 @@ fn an_entry_that_one_depends_on_names_twice_is_behind_a_skip_once() {
     let workspace = workspace([("quick", quick)]);
     let mut run = Driver::plan(&workspace, &["quick"]);
     run.start_ready();
-    run.finish("quick/fmt", Outcome::Failed);
+    run.finish("quick/fmt", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         skips(&run.verdict()),
-        ["quick/conventions: waits for [quick/fmt (Failed)]"]
+        ["quick/conventions: waits for [quick/fmt (Failed { exit_code: 1 })]"]
     );
 }
 
@@ -1124,16 +1143,16 @@ fn every_entry_of_a_pipeline_that_never_started_names_the_failed_pipeline_with_i
     run.start_ready();
     run.pass(["ci/fmt"]);
     run.start_ready();
-    run.finish("ci/conventions", Outcome::TimedOut);
-    run.finish("ci/clippy", Outcome::Failed);
+    run.finish("ci/conventions", Outcome::TimedOut { after: TIME_LIMIT });
+    run.finish("ci/clippy", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         skips(&run.verdict()),
         [
-            "ci/test: waits for [ci/clippy (Failed)]",
+            "ci/test: waits for [ci/clippy (Failed { exit_code: 1 })]",
             "release/package: depends on \
-             [ci: failed in [ci/conventions (TimedOut), ci/clippy (Failed)]]",
+             [ci: failed in [ci/conventions (TimedOut { after: 90s }), ci/clippy (Failed { exit_code: 1 })]]",
             "release/publish: depends on \
-             [ci: failed in [ci/conventions (TimedOut), ci/clippy (Failed)]]",
+             [ci: failed in [ci/conventions (TimedOut { after: 90s }), ci/clippy (Failed { exit_code: 1 })]]",
         ]
     );
 }
@@ -1148,14 +1167,14 @@ fn an_entry_names_the_failed_pipelines_its_own_depends_on_in_the_order_they_fail
     ]);
     let mut run = Driver::plan(&workspace, &["ci"]);
     run.start_ready();
-    run.finish("lint/clippy", Outcome::MissingProgram);
+    run.finish("lint/clippy", missing_program("clippy"));
     run.pass(["setup/install"]);
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         skips(&run.verdict()),
         [
-            "ci/test: depends on [lint: failed in [lint/clippy (MissingProgram)], \
-             build: failed in [build/compile (Failed)]]"
+            "ci/test: depends on [lint: failed in [lint/clippy (MissingProgram { program: \"clippy\" })], \
+             build: failed in [build/compile (Failed { exit_code: 1 })]]"
         ]
     );
 }
@@ -1175,14 +1194,14 @@ fn an_entry_of_a_pipeline_skipped_through_a_skipped_pipeline_names_it_down_to_th
     ]);
     let mut run = Driver::plan(&workspace, &["release"]);
     run.start_ready();
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         skips(&run.verdict()),
         [
-            "ci/fmt: depends on [build: failed in [build/compile (Failed)]]",
-            "ci/conventions: depends on [build: failed in [build/compile (Failed)]]",
+            "ci/fmt: depends on [build: failed in [build/compile (Failed { exit_code: 1 })]]",
+            "ci/conventions: depends on [build: failed in [build/compile (Failed { exit_code: 1 })]]",
             "release/publish: depends on \
-             [ci: depends on [build: failed in [build/compile (Failed)]]]",
+             [ci: depends on [build: failed in [build/compile (Failed { exit_code: 1 })]]]",
         ]
     );
 }
@@ -1196,10 +1215,12 @@ fn a_path_goes_through_a_skipped_pipeline_with_no_entries() {
     ]);
     let mut run = Driver::plan(&workspace, &["ci"]);
     run.start_ready();
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         skips(&run.verdict()),
-        ["ci/test: depends on [gathered: depends on [build: failed in [build/compile (Failed)]]]"]
+        [
+            "ci/test: depends on [gathered: depends on [build: failed in [build/compile (Failed { exit_code: 1 })]]]"
+        ]
     );
 }
 
@@ -1214,13 +1235,13 @@ fn skipped_pipelines_behind_a_skip_come_in_the_order_of_the_first_failure_behind
     ]);
     let mut run = Driver::plan(&workspace, &["release"]);
     run.start_ready();
-    run.finish("lint/clippy", Outcome::Failed);
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("lint/clippy", Outcome::Failed { exit_code: 1 });
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         skips(&run.verdict()),
         ["release/publish: depends on \
-             [review: depends on [lint: failed in [lint/clippy (Failed)]], \
-             package: depends on [build: failed in [build/compile (Failed)]]]"]
+             [review: depends on [lint: failed in [lint/clippy (Failed { exit_code: 1 })]], \
+             package: depends on [build: failed in [build/compile (Failed { exit_code: 1 })]]]"]
     );
 }
 
@@ -1233,12 +1254,12 @@ fn pipelines_behind_one_failure_come_in_the_order_the_pipeline_lists_what_it_dep
     ]);
     let mut run = Driver::plan(&workspace, &["release"]);
     run.start_ready();
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         skips(&run.verdict()),
         ["release/publish: depends on \
-             [package: depends on [build: failed in [build/compile (Failed)]], \
-             build: failed in [build/compile (Failed)]]"]
+             [package: depends on [build: failed in [build/compile (Failed { exit_code: 1 })]], \
+             build: failed in [build/compile (Failed { exit_code: 1 })]]"]
     );
 }
 
@@ -1250,10 +1271,10 @@ fn a_pipeline_that_one_depends_on_names_twice_is_behind_a_skip_once() {
     ]);
     let mut run = Driver::plan(&workspace, &["ci"]);
     run.start_ready();
-    run.finish("build/compile", Outcome::Failed);
+    run.finish("build/compile", Outcome::Failed { exit_code: 1 });
     assert_eq!(
         skips(&run.verdict()),
-        ["ci/test: depends on [build: failed in [build/compile (Failed)]]"]
+        ["ci/test: depends on [build: failed in [build/compile (Failed { exit_code: 1 })]]"]
     );
 }
 

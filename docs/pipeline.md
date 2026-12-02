@@ -153,6 +153,15 @@ missing and prints the step's `install` command, or says that the step has none.
 whose program is found and cannot be launched all the same, as when the program may not be
 executed, could not run either, and Continual says why.
 
+> Planned: [Let a step name the exit codes that do not fail it](../tickets/let-a-step-name-the-exit-codes-that-do-not-fail-it.md)
+
+A tool passes when it exits with code 0 and fails when it exits with any other. Some tools
+exit with another code for what a repository does not count as a failure, as `grep` exits
+with code 1 when it finds no match. A tool step can name the exit codes, besides 0, that
+do not fail it. A step whose tool exits with one of them passes like one whose tool exits
+with 0: the entries that wait for it start, and it does not fail the run. Every other code
+fails the step as before, and the failure is reported with that code.
+
 ### Timeouts
 
 > Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
@@ -280,6 +289,10 @@ as a minimum coverage are the tool's own flags.
 - When a run holds more than one entry, each line carries the step's name as a prefix, such as
   `test | `, and its package in a monorepo, so the lines of steps running at the same time can
   be told apart. A run of a single entry passes the lines through bare.
+- A tool can end a stream without ending its last line. A run of a single entry passes that
+  line through as it is. In a run of more than one entry Continual ends it, so the next
+  line starts on a line of its own. A line Continual prints itself, such as the reason of
+  a failure, never joins a line a tool left unended: Continual ends that line first.
 - When a step fails, Continual prints one line with the reason: the tool's exit code, its
   timeout, or why it could not run, such as `test failed: exit code 101`.
 - Check steps print their findings as `path:line: message`
@@ -553,7 +566,10 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   An outcome is passed, failed, killed, timed out, missing program or not launched. All
   but the first count as failed. A step whose program is missing could not run, and
   neither could one whose program was found and whose command was not launched all the
-  same. The others did run.
+  same. The others did run. An outcome holds its reason where it has one, so a failed
+  entry says why it failed wherever it is named: a failed one holds the code its tool
+  exited with, a timed-out one the time limit it ran past, a missing program the program,
+  and one that was not launched why the launch failed.
   The verdict holds the failed entries in the order they failed, the skipped entries in the
   run's order, and which of four kinds it is, the rows of the table in
   [output and exit codes](#output-and-exit-codes): interrupted when the run was asked to
@@ -585,8 +601,8 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   batches when the step sets `batch`.
 
 The use case that drives a run is `RunDriver`, in the `pipeline` module. The composition
-root builds it with `ToolRunner` and with the job limit of a workspace that sets no `jobs`,
-the number of CPUs. It is asked with a workspace, the names of the pipelines asked for, the
+root builds it with `ToolRunner`, with `Report` and with the job limit of a workspace that
+sets no `jobs`, the number of CPUs. It is asked with a workspace, the names of the pipelines asked for, the
 directory the workspace's steps run in and a request to stop. That directory is the
 configuration's to give, since a step runs where its package is: the root where the root
 `continual.toml` is, and a package in the directory `[workspace] packages` registers it
@@ -595,9 +611,9 @@ reads one, and until then the caller passes it beside the workspace. The use cas
 the run and then drives it as futures. Each entry it starts is one future, which
 `ToolRunner` hands over for the command of the entry's step, that directory and the step's
 time limit. The use case keeps as many of them running as the job limit allows,
-started in the order the `Run` gives, hands each output line on as it arrives, with the
-entry that wrote it and its stream, records each outcome when its future ends and starts
-what that makes ready, until nothing is running or ready. Each path from a pipeline's
+started in the order the `Run` gives, passes each output line to `Report` as it arrives,
+with the entry that wrote it and its stream, records each outcome when its future ends and
+starts what that makes ready, until nothing is running or ready. Each path from a pipeline's
 starting entry to its last one therefore advances on its own. Entries whose futures end
 together are recorded in the order they started.
 
@@ -608,19 +624,24 @@ every running command and the `Run` to stop, records the outcome of each of thos
 as its future ends, and returns the interrupted verdict. A request that is there before the
 first entry starts lets none start.
 
-> Planned: [Report a run through the Report port](../tickets/first-release/2-pipeline/report-a-run-through-the-report-port.md)
-
-The use case passes each output line to `Report` as it arrives, tells it why each failed
-entry failed, and gives it the verdict. Until then it hands each line to a function its
-caller passes.
+The use case shows the run to `Report` as it goes, in one order. It gives the report the
+run's entries before the first one starts, each output line as it arrives, and why an
+entry failed as it records the entry's outcome, after every line of that entry. Once the
+run has ended it gives the report the verdict, after everything else. An entry that a
+failure skipped is reported with the verdict, which holds what skips it, down to the
+failures and their reasons. A run that the use case does not drive, one that cannot be
+planned or that holds a check step, is not reported: the use case answers with an error
+and tells the report nothing.
 
 > Planned: [Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md)
 
 A check entry is one future too, which comes from `CheckRunner`, and it holds up neither
 the lines and outcomes of the tools running beside it nor a request to stop. The engine
-knows no check: a check entry is a name and settings that it passes on. Until then the use
-case refuses a run that holds a check step before anything runs, with an error that names
-each such entry.
+knows no check: a check entry is a name and settings that it passes on. A check step ends
+as a tool does, by the convention of exit codes: with code 0 when it passed and with
+another when it reported findings, so its failed outcome holds a code like a tool's and
+needs no outcome of its own. Until then the use case refuses a run that holds a check step
+before anything runs, with an error that names each such entry.
 
 > Planned: [Limit a check step's time](../tickets/first-release/3-built-in-checks/limit-a-check-steps-time.md)
 
@@ -659,22 +680,36 @@ bridge:
 | Port | What the engine asks | Adapter |
 | --- | --- | --- |
 | `ConfigSource` | The root and package configurations, starting from a directory, as configuration input with each item's location, a check entry's settings among them as located values left for its check to read; and the same input from one configuration's text, for the guard's base revision ([Built-in checks](built-in-checks.md#guard)) | `crates/adapters/toml-config` |
-| `ToolRunner` | Run a command in a directory with a time limit, or a batched step's commands one after another under one limit, as a future that hands over each line a command writes as the line ends (with its stream) and ends with the outcome (exit status, killed, timed out), while other commands keep running; stop every running command on request | `crates/adapters/process` |
+| `ToolRunner` | Run a command in a directory with a time limit, or a batched step's commands one after another under one limit, as a future that hands over each line a command writes as the line ends (with its stream) and ends with the outcome and its reason (its exit code, killed, timed out after its limit, or why it could not be launched), while other commands keep running; stop every running command on request | `crates/adapters/process` |
 | `CheckRunner` | Read a check entry's settings, which are accepted or rejected with their lines; run a step's check entries in a package, leaving out the directories of the packages inside it, over the event's files when it carries any and with the run's inputs, as a future that ends with the step's finding lines and its outcome | `crates/adapters/engine-registry`, a bridge to the check registry ([Built-in checks](built-in-checks.md#bridges)) |
 | `Timer` | A future that ends once a duration has passed, which the engine races a check step against | `crates/adapters/context`, the execution context ([Built-in checks](built-in-checks.md#ports-and-adapters)) |
 | `ChangeHistory` | The staged files and the files with uncommitted changes, for events; and each `continual.toml` at the merge base with a revision, with its text, for the configuration at the base revision | `crates/adapters/git` ([Built-in checks](built-in-checks.md#ports-and-adapters)) |
-| `Report` | Pass a step's output line through, show why a step failed, show the verdict | `crates/adapters/terminal` |
+| `Report` | Take the entries of the run it is to show, pass a step's output line through, show why a step failed, show the verdict | `crates/adapters/terminal` |
 
 - `ToolRunner` is declared in the engine's `pipeline` module, with its contract suite and
   its fake in the engine's `testing` module. It is asked for one command at a time, as an
   invocation: the command, its directory and its time limit. The future it hands over
   gives each line to a function of whoever asked and ends with the entry's outcome: passed,
-  failed, killed, timed out, missing program or not launched. A line is the bytes the
-  command wrote, its line feed included, so only the last line of a stream can lack one.
-  The suite runs commands that whoever runs it supplies, a script for the fake and a real
-  program for an adapter, each of which behaves in one stated way, such as writing two
-  lines and exiting with code 0. A batched step's commands are not asked for yet
-  ([placeholders](#placeholders)).
+  failed, killed, timed out, missing program or not launched, each with its reason. A
+  line is the bytes the command wrote, its line feed included, so only the last line of a
+  stream can lack one. The suite runs commands that whoever runs it supplies, a script for
+  the fake and a real program for an adapter, each of which behaves in one stated way,
+  such as writing two lines and exiting with code 0. A batched step's commands are not
+  asked for yet ([placeholders](#placeholders)).
+- `Report` is declared in the engine's `pipeline` module too, with its contract suite and
+  its fake in the engine's `testing` module. A run tells its report everything in one
+  order: the run's entries once, then each line and each failure as it comes, then the
+  verdict once. A report has two outputs, one for each stream a tool writes to, and it has
+  written what an operation shows before the operation returns. It passes the lines of a
+  run of a single entry through byte for byte. It writes each line of a run of several
+  entries as one whole line: what names the step of the entry, then the line, then a line
+  feed when the tool wrote none. What it writes of its own it writes as whole lines, after
+  ending a line a tool left unended on that output. No operation fails: what a report
+  cannot write is lost, and the run goes on to its verdict. The suite reads back what a
+  report has written to each output, through a function that whoever runs the suite
+  supplies. It holds a report to those rules and to naming the step of a failed entry and
+  of each failed and each skipped entry of the verdict, and to no wording, which is the
+  adapter's.
 - `toml-config` walks up from the directory it is given to the nearest `continual.toml`, and on
   to the root when that one is a package configuration. It owns the serde DTOs (M1, M4),
   rejects unknown keys and wrong types with their line numbers (V1), and splits `run` into
@@ -815,6 +850,41 @@ on that runtime, and maps the verdict to the exit code (A2).
 - **A line keeps its line feed.** A run of a single entry passes a tool's output through
   bare, byte for byte, and that includes whether the last line ended. Rejected: lines
   without their line feed, which lose that, so that every report would have to guess it.
+- **A line a tool left unended is ended only where something else would join it.** A run
+  of a single entry passes it as it is, so the output of that run is the tool's own. In a
+  run of several entries the next line is another entry's, so the report ends the line at
+  once, and a line of the report's own never joins an unended one in any run. Rejected:
+  ending every unended line, which changes the output of a run of a single entry; and
+  ending none, which lets another entry's line start in the middle of it.
+- **An outcome holds its reason.** Whoever ran a step is the only one that knows the code
+  its tool exited with and why a launch failed, so the outcome it reports holds them, and
+  the time limit a step ran past and the program that was missing with them. Every
+  failure a verdict holds, behind a skipped entry too, then says why it failed, and a
+  report keeps nothing from one operation to the next. Rejected: the reason beside the
+  outcome, in a second type that a tool's future ends with, which leaves the failures
+  behind a skipped entry without their reasons, so that a report has to remember each one
+  until the verdict; and an outcome with only what the tool runner alone knows, which
+  leaves a report to look up a step's time limit and its program somewhere else.
+- **A run tells its report which entries it holds before anything else.** A report writes
+  the lines of a run of a single entry bare and those of several with their step, and
+  only the use case, which plans the run, knows which of the two a run is. Rejected:
+  saying so with each line, which is a flag on every call (Q8); and the composition root
+  telling the report as it builds it, before any run is planned.
+- **No operation of `Report` fails.** A report that cannot write, as when its output is
+  closed, has nothing to tell the run that the run could act on: the tools go on, and the
+  verdict decides the exit code all the same (E10). Rejected: an error from each
+  operation, which the use case would have to handle at every call with no better answer
+  than to go on.
+- **The contract of `Report` reads what a report wrote, and holds it to no wording.** A
+  report answers nothing, so its suite needs another way to see what it did: a function
+  of whoever runs the suite reads back the bytes on each output. The suite pins what the
+  engine promises of every report, which is the passing through, the stream, whole lines
+  and the entries that a failure and the verdict name. The wording is the adapter's, and
+  the adapter's own tests hold it to the texts of
+  [output and exit codes](#output-and-exit-codes). Rejected: a suite that pins the texts,
+  which puts the terminal's wording into the engine and makes the fake a second terminal;
+  and a suite that only checks that a report takes every operation, which pins nothing
+  that a reader sees.
 - **A skipped entry names every failure behind it, with the whole path to each.** Continual
   says more where a developer looks for a root cause. The line of a skipped entry gives
   every failed entry that skips it, each with its reason, and how the entry reaches it, so
@@ -883,7 +953,37 @@ on that runtime, and maps the verdict to the exit code (A2).
 - Which task gives the engine a step's `install`. The step definitions hold `run`, `checks`
   and `timeout`, and no ticket of the
   [pipeline story](../tickets/first-release/2-pipeline/story.md) lists `install` among the
-  behaviours it adds to the engine.
+  behaviours it adds to the engine. The outcome of a missing program names the program and
+  holds no `install`, so a report cannot print the command yet.
+- How the lines of two entries that run the same step are told apart. A step that two
+  pipelines of one run list is two entries, the prefix of a line is the step's name, and
+  both entries have the same one
+  ([Report a run on the terminal](../tickets/first-release/2-pipeline/report-a-run-on-the-terminal.md)).
+- Which output the lines Continual prints itself go to: the reason of a failure, the lines
+  of the skipped entries and the last line. `Report` leaves the choice to the report
+  ([Report a run on the terminal](../tickets/first-release/2-pipeline/report-a-run-on-the-terminal.md)).
+- What the terminal does when it cannot write to an output, such as a pipe its reader has
+  closed. No operation of `Report` fails, so the run goes on to its verdict
+  ([Report a run on the terminal](../tickets/first-release/2-pipeline/report-a-run-on-the-terminal.md)).
+- Which code a check step that reports findings ends with, and what one that could not
+  run ends with. A check step runs inside Continual and exits with no code of its own, and
+  it ends as a tool does all the same ([the engine core](#the-engine-core))
+  ([Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md)).
+- How a step names the exit codes that do not fail it ([commands](#commands)): the name of
+  the key, whether it lists every code the step passes with or only those besides 0, and
+  what a check step that writes it is
+  ([Let a step name the exit codes that do not fail it](../tickets/let-a-step-name-the-exit-codes-that-do-not-fail-it.md)).
+- Who judges a tool's exit code once a step can name such codes. The tool runner judges
+  it so far, 0 as passed and any other as failed. It could go on judging, given the
+  step's codes with each command as it is given the time limit. Or it could hand the code
+  over for the engine to judge against the step, which changes what a tool's future ends
+  with
+  ([Let a step name the exit codes that do not fail it](../tickets/let-a-step-name-the-exit-codes-that-do-not-fail-it.md)).
+- Whether a step that passed with another code than 0 is reported, and how
+  ([Let a step name the exit codes that do not fail it](../tickets/let-a-step-name-the-exit-codes-that-do-not-fail-it.md)).
+- How a check step's finding lines reach `Report`, and on which output. `Report` passes
+  through lines that a tool wrote to one of its two streams, and a finding line has no
+  stream ([Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md)).
 - Whether one `depends_on` may name the same entry, or the same pipeline, twice, as in
   `depends_on = ["fmt", "fmt"]`. The workspace accepts it and keeps both items as written,
   and a run counts such a dependency once.

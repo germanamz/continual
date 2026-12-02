@@ -43,6 +43,18 @@ row and the `toml-config` note in
   ended: passed, failed, killed, timed out, missing program or not launched. A check step
   that reported findings, and one that could not run, have no outcome yet. `MissingProgram`
   and `NotLaunched` are the outcomes that make a run's verdict `CouldNotRun` so far.
+- Each failed outcome holds its reason, and `Failed` holds the code a tool exited with. A
+  check step runs inside Continual and exits with none, and it ends as a tool does all
+  the same: with code 0 when it passed and with another when it reported findings
+  ([Pipeline: the engine core](../../../docs/pipeline.md#the-engine-core)). Which code
+  stands for findings, and what a check step that could not run ends with, is undecided
+  ([Pipeline: open questions](../../../docs/pipeline.md#open-questions)).
+- The use case shows each failed entry to `Report` as it records the entry's outcome
+  (`Driving::record`), a check entry's included. `Report::pass_through`
+  (`crates/cores/engine/src/pipeline/report.rs`) takes a line that a tool wrote, with its
+  stream. A finding line has no stream, so how a check step's finding lines reach the
+  report, and on which output, is undecided too
+  ([Pipeline: open questions](../../../docs/pipeline.md#open-questions)).
 - Until this task, `RunDriver::drive` refuses a run that holds a check step before anything
   runs, with `DriveError::CheckSteps` (`invocations_of` in
   `crates/cores/engine/src/pipeline/drive.rs`). Three tests in

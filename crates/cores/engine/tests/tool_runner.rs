@@ -11,6 +11,7 @@ use continual_engine::pipeline::{
     Invocation, Outcome, OutputLine, OutputStream, RunningTool, ToolRunner,
 };
 use continual_engine::testing::{ContractCommands, FakeToolRunner, tool_runner_contract};
+use continual_engine::testing::{FAILING_EXIT_CODE, SHORT_TIME_LIMIT};
 use continual_engine::workspace::Command;
 
 fn command(program: &str) -> Command {
@@ -50,12 +51,16 @@ fn scripted_but_for_what_runs_until_stopped() -> FakeToolRunner {
     tools.write("passes", OutputStream::StandardError, b"problem\n");
     tools.write("passes", OutputStream::StandardOutput, b"two");
     tools.end("passes", Outcome::Passed);
-    tools.end("fails", Outcome::Failed);
-    tools.end("no-such-program", Outcome::MissingProgram);
-    tools.end("cannot-be-launched", Outcome::NotLaunched);
+    let exit_code = FAILING_EXIT_CODE;
+    tools.end("fails", Outcome::Failed { exit_code });
+    let program = "no-such-program".to_owned();
+    tools.end("no-such-program", Outcome::MissingProgram { program });
+    let reason = "permission denied".to_owned();
+    tools.end("cannot-be-launched", Outcome::NotLaunched { reason });
     let outlasts = "outlasts-its-time-limit";
     tools.write(outlasts, OutputStream::StandardOutput, b"started\n");
-    tools.end(outlasts, Outcome::TimedOut);
+    let after = SHORT_TIME_LIMIT;
+    tools.end(outlasts, Outcome::TimedOut { after });
     tools
 }
 
@@ -128,6 +133,79 @@ fn the_contract_fails_a_runner_whose_commands_end_before_they_are_stopped() {
         runs_until_stopped: command("passes"),
         ..commands()
     });
+}
+
+/// Runs the contract against the fake of [`scripted`], whose program `stray` also has a
+/// script, which ends with `outcome`, and with `commands`.
+fn run_the_contract_with_a_stray(stray: &str, outcome: &Outcome, commands: &ContractCommands) {
+    let make = || -> Box<dyn ToolRunner> {
+        let tools = scripted();
+        tools.end(stray, outcome.clone());
+        Box::new(tools)
+    };
+    let contract = pin!(tool_runner_contract(make, commands));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(
+        matches!(contract.poll(&mut context), Poll::Ready(())),
+        "the suite waits for something the fake never does"
+    );
+}
+
+#[test]
+#[should_panic(expected = "a command that exits with a code other than 0 fails")]
+fn the_contract_fails_a_runner_that_hands_over_another_exit_code_than_the_commands() {
+    let exit_code = FAILING_EXIT_CODE + 1;
+    let another_code = Outcome::Failed { exit_code };
+    run_the_contract_with_a_stray(
+        "fails-with-another-code",
+        &another_code,
+        &ContractCommands {
+            fails: command("fails-with-another-code"),
+            ..commands()
+        },
+    );
+}
+
+#[test]
+#[should_panic(expected = "a command whose program does not exist ends as a missing program")]
+fn the_contract_fails_a_runner_that_names_another_program_than_the_missing_one() {
+    let program = "another-program".to_owned();
+    run_the_contract_with_a_stray(
+        "names-another",
+        &Outcome::MissingProgram { program },
+        &ContractCommands {
+            is_missing: command("names-another"),
+            ..commands()
+        },
+    );
+}
+
+#[test]
+#[should_panic(expected = "a command that is not launched ends with why")]
+fn the_contract_fails_a_runner_that_does_not_say_why_a_command_was_not_launched() {
+    let reason = String::new();
+    run_the_contract_with_a_stray(
+        "says-nothing",
+        &Outcome::NotLaunched { reason },
+        &ContractCommands {
+            cannot_be_launched: command("says-nothing"),
+            ..commands()
+        },
+    );
+}
+
+#[test]
+#[should_panic(expected = "a command still running as its time limit ends is timed out")]
+fn the_contract_fails_a_runner_that_hands_over_another_time_limit_than_the_commands() {
+    let after = SHORT_TIME_LIMIT * 2;
+    run_the_contract_with_a_stray(
+        "another-limit",
+        &Outcome::TimedOut { after },
+        &ContractCommands {
+            outlasts_its_time_limit: command("another-limit"),
+            ..commands()
+        },
+    );
 }
 
 /// A runner that hands every command to one fake, whose scripts the test goes on

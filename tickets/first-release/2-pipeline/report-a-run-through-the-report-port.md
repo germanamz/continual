@@ -5,7 +5,7 @@ blocks: tickets/first-release/2-pipeline/report-a-run-on-the-terminal
 parent: tickets/first-release/2-pipeline/story
 points: 2
 priority: high
-status: pending
+status: completed
 ---
 
 # Report a run through the Report port

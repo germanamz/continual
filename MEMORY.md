@@ -29,8 +29,12 @@ a log of what a session did.
   tool's future taking the function its lines go to, a line keeping its line feed, and a
   run asked to stop before it ended being interrupted whatever its entries add up to. And
   for what the task that named the failures behind a skipped entry decided there: the
-  order of what skips an entry. A task that finds one of them wrong stops and reports it,
-  and need not take it for the contributor's own choice.
+  order of what skips an entry. And for what the task that added `Report` decided there,
+  which the contributor saw as a list and did not object to: the run's entries as an
+  operation of the port, no operation failing, where a line a tool left unended is ended,
+  and a contract suite that reads the outputs back and pins no wording. That an outcome
+  holds its reason is the contributor's own choice. A task that finds one of them wrong
+  stops and reports it, and need not take it for the contributor's own choice.
 
 ## The engine's configuration input
 
@@ -38,7 +42,9 @@ a log of what a session did.
   `PipelineInput`, `EntryInput`) stops every test that builds the record field by field
   from compiling, and editing those tests is a guarded change (G5): ask the contributor
   before the edit. For `ConfigInput.pipelines` they chose one added line at each site over
-  a `Default` for the record.
+  a `Default` for the record. A new field on a variant of `Outcome` does the same to the
+  tests that write the variant, and to the expected values that print it: for the reasons
+  of the failed outcomes they chose to edit each site and each expected value.
 
 ## Tickets and Tusk
 

@@ -26,12 +26,13 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
   pipelines they depend on, and the run then hands over each entry that may start, records
   how each one ended, can be asked to stop and ends with a verdict
   ([Pipeline](pipeline.md#the-engine-core)).
-- The engine core declares its first driven port, `ToolRunner`, and exposes `RunDriver`,
-  the use case that plans a run and drives it through that port: as many entries at once
-  as the job limit allows, each line a tool writes handed to a function of the caller's,
-  and every running tool stopped once the caller's request to stop ends. It refuses a run
-  that holds a check step, since nothing runs one yet. Behind its `testing` feature the
-  core exposes the port's contract suite and its fake
+- The engine core declares its first driven ports, `ToolRunner` and `Report`, and exposes
+  `RunDriver`, the use case that plans a run, drives it through the first and shows it to
+  the second: as many entries at once as the job limit allows, each line a tool writes
+  passed to the report as it arrives, why each failed entry failed, the verdict last, and
+  every running tool stopped once the caller's request to stop ends. It refuses a run that
+  holds a check step, since nothing runs one yet. Behind its `testing` feature the core
+  exposes each port's contract suite and its fake
   ([Pipeline](pipeline.md#ports-and-adapters)).
 - The library crate `continual-vocabulary` exposes two plain records: `Location`, a file and
   a line, which prints as `file:line`, and `Located<T>`, a value with the place it is
@@ -46,7 +47,7 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
 
 | Crate | Path | Role |
 | --- | --- | --- |
-| `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions and the pipelines of its `workspace` module, with the configuration input they are built from and the problems they are rejected with, and the run of its `pipeline` module, with its outcomes and its verdict, the use case that drives it and the `ToolRunner` port it is driven through. No I/O and no technology dependencies. |
+| `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions and the pipelines of its `workspace` module, with the configuration input they are built from and the problems they are rejected with, and the run of its `pipeline` module, with its outcomes and its verdict, the use case that drives it, the `ToolRunner` port it is driven through and the `Report` port it is shown through. No I/O and no technology dependencies. |
 | `continual-registry` | `crates/cores/registry/` | The registry core: domain types and, as they arrive, driven-port traits. No I/O and no technology dependencies. |
 | `continual-vocabulary` | `crates/libraries/vocabulary/` | The library crate: the data several cores mean the same way, so far `Location`, `Located<T>` and `Name`. No I/O and no technology dependencies. |
 | `continual` | `crates/continual/` | The CLI binary. `main.rs` is the composition root and `cli.rs` the driving adapter, built on clap. |
@@ -61,7 +62,7 @@ A core that declares a port has a `testing` feature, which compiles its `testing
 the contract suite of each of its ports and the fake that stands in for the adapter (T6).
 The core's own tests enable the feature through a dev-dependency on the crate itself, and
 an adapter's tests enable it to run the suite against the adapter. The engine is the first
-core with one, for `ToolRunner`.
+core with one, for `ToolRunner` and `Report`.
 
 `arch.toml` classifies every crate as core, library crate, composition root, adapter or
 tooling. It names `crates/cores` as the directory that holds the cores, so every crate under
@@ -84,8 +85,8 @@ holds one unit of logic and depends on no other core. Of the workspace's crates 
 only [library crates](#library-crates).
 The registry core is there already and holds `CheckName`, and so is the engine core, which
 holds the step definitions and the pipelines of its `workspace` module and, in its
-`pipeline` module, the run, the use case that drives it and the `ToolRunner` port. The rest
-of both and the other cores are planned.
+`pipeline` module, the run, the use case that drives it and the `ToolRunner` and `Report`
+ports. The rest of both and the other cores are planned.
 
 | Core | Path | Holds | Designed in |
 | --- | --- | --- | --- |

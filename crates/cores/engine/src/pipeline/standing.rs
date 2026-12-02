@@ -107,10 +107,10 @@ impl PlannedEntry {
     /// The entry's failure when it skips what waits for it: the entry is required and
     /// it has failed.
     pub(super) fn failure_that_skips(&self) -> Option<Failure> {
-        match self.progress {
+        match &self.progress {
             Progress::Ended(outcome) if self.required && outcome.has_failed() => Some(Failure {
                 entry: self.entry.clone(),
-                outcome,
+                outcome: outcome.clone(),
             }),
             Progress::NotStarted | Progress::Running | Progress::Ended(_) => None,
         }
@@ -134,7 +134,7 @@ impl PlannedEntry {
     /// Where the entry stands, given where its pipeline and the entries above it
     /// stand.
     fn standing(&self, pipeline: &PipelineStanding) -> Standing {
-        match self.progress {
+        match &self.progress {
             Progress::NotStarted => self.standing_before_it_starts(pipeline),
             Progress::Running => Standing::Running,
             Progress::Ended(outcome) if outcome.has_failed() => Standing::Failed {
@@ -251,7 +251,7 @@ fn each_once(places: impl Iterator<Item = usize>) -> Vec<usize> {
 }
 
 /// How far an entry of a run has come.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Progress {
     /// Nobody has started it.
     NotStarted,

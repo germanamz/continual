@@ -5,6 +5,7 @@ mod drive;
 mod entry;
 mod outcome;
 mod plan;
+mod report;
 mod skip;
 mod standing;
 mod tool_runner;
@@ -14,6 +15,7 @@ pub use drive::{DriveError, RunDriver, RunRequest};
 pub use entry::RunEntry;
 pub use outcome::Outcome;
 pub use plan::PlanError;
+pub use report::Report;
 pub use skip::{Failure, Skip, SkippedBy, SkippingEntry, SkippingPipeline};
 pub use tool_runner::{Invocation, OutputLine, OutputStream, RunningTool, ToolRunner};
 pub use verdict::{Verdict, VerdictKind};
@@ -113,7 +115,7 @@ impl Run {
         let Some(running) = self.entries_mut().find(is_the_running) else {
             panic!("cannot record {outcome:?} for {entry:?}, which is not running");
         };
-        running.end(outcome);
+        running.end(outcome.clone());
         if outcome.has_failed() {
             let entry = entry.clone();
             self.failed.push(Failure { entry, outcome });

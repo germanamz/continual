@@ -14,6 +14,8 @@ use super::Run;
 use super::entry::RunEntry;
 use super::outcome::Outcome;
 use super::plan::PlanError;
+use super::report::Report;
+use super::skip::Failure;
 use super::tool_runner::{Invocation, OutputLine, RunningTool, ToolRunner};
 use super::verdict::Verdict;
 
@@ -21,16 +23,23 @@ use super::verdict::Verdict;
 /// runs the run's entries through the tool runner until the run has its verdict.
 pub struct RunDriver<'ports> {
     tools: &'ports dyn ToolRunner,
+    report: &'ports dyn Report,
     default_job_limit: NonZeroUsize,
 }
 
 impl<'ports> RunDriver<'ports> {
-    /// A driver that runs commands through `tools`. `default_job_limit` is how many
-    /// entries it runs at once in a workspace whose configuration sets no `jobs`.
+    /// A driver that runs commands through `tools` and shows each run to `report`.
+    /// `default_job_limit` is how many entries it runs at once in a workspace whose
+    /// configuration sets no `jobs`.
     #[must_use]
-    pub fn new(tools: &'ports dyn ToolRunner, default_job_limit: NonZeroUsize) -> Self {
+    pub fn new(
+        tools: &'ports dyn ToolRunner,
+        report: &'ports dyn Report,
+        default_job_limit: NonZeroUsize,
+    ) -> Self {
         Self {
             tools,
+            report,
             default_job_limit,
         }
     }
@@ -40,11 +49,18 @@ impl<'ports> RunDriver<'ports> {
     /// Each entry runs as one command of the tool runner: its step's command, in the
     /// directory of the request, with the step's timeout as its time limit. No more
     /// entries run at once than the workspace's job limit, or the driver's own when
-    /// the workspace has none, and entries start in the run's order. Each line a
-    /// command writes is handed to `lines` as the tool runner hands it over, with
-    /// the entry that wrote it, while the other commands keep running. How each
+    /// the workspace has none, and entries start in the run's order. How each
     /// command ended is recorded as its entry's outcome, and the entries that makes
     /// ready start.
+    ///
+    /// The run is shown to the report as it goes. The report is given the run's
+    /// entries, in the run's order, before the first one starts. It is given each
+    /// line a command writes to pass through as the tool runner hands the line
+    /// over, with the entry that wrote it, while the other commands keep running.
+    /// It is shown why an entry failed as the entry's outcome is recorded, after
+    /// every line of that entry, and the verdict once the run has ended, after
+    /// everything else. An entry that a failure skipped is shown with the verdict,
+    /// which holds every failure behind it.
     ///
     /// `stop` is the request to stop the run: a future that ends once the run is to
     /// stop, and never when it is not. Once it has ended, the tool runner is asked
@@ -59,27 +75,30 @@ impl<'ports> RunDriver<'ports> {
     ///
     /// Returns [`DriveError::Plan`] when the run cannot be planned, and
     /// [`DriveError::CheckSteps`] when the run holds a check step, which nothing
-    /// runs yet. Either way no command has run.
+    /// runs yet. Either way no command has run and the report was told nothing.
     pub async fn drive(
         &self,
         request: RunRequest<'_>,
-        lines: &dyn Fn(&RunEntry, OutputLine),
         stop: impl Future<Output = ()>,
     ) -> Result<Verdict, DriveError> {
         let run = Run::plan(request.workspace, request.asked).map_err(DriveError::Plan)?;
         let invocations = invocations_of(&run, &request)?;
+        let entries: Vec<RunEntry> = run.entries().cloned().collect();
+        self.report.begin(&entries);
         let job_limit = request.workspace.job_limit();
         let stop = pin!(stop);
         let mut driving = Driving {
             run,
             invocations,
             tools: self.tools,
-            lines,
+            report: self.report,
             job_limit: job_limit.unwrap_or(self.default_job_limit),
             running: Vec::new(),
             stop: Some(stop),
         };
-        Ok(poll_fn(|context| driving.advance(context)).await)
+        let verdict = poll_fn(|context| driving.advance(context)).await;
+        self.report.show_verdict(&verdict);
+        Ok(verdict)
     }
 }
 
@@ -170,7 +189,7 @@ struct Driving<'driving, Stop> {
     /// The command of each entry that has not started.
     invocations: Vec<(RunEntry, Invocation)>,
     tools: &'driving dyn ToolRunner,
-    lines: &'driving dyn Fn(&RunEntry, OutputLine),
+    report: &'driving dyn Report,
     job_limit: NonZeroUsize,
     /// The entries that are running, in the order they started.
     running: Vec<RunningEntry<'driving>>,
@@ -200,7 +219,7 @@ impl<'driving, Stop: Future<Output = ()>> Driving<'driving, Stop> {
                 return Poll::Pending;
             }
             for (entry, outcome) in ended {
-                self.run.record(&entry, outcome);
+                self.record(entry, outcome);
             }
         }
     }
@@ -240,10 +259,10 @@ impl<'driving, Stop: Future<Output = ()>> Driving<'driving, Stop> {
             unreachable!("{entry:?} starts once, and its command was kept as the run was planned");
         };
         let (entry, invocation) = self.invocations.swap_remove(place);
-        let (tools, lines) = (self.tools, self.lines);
+        let (tools, report) = (self.tools, self.report);
         Box::pin(async move {
-            let mut hand_over = |line: OutputLine| lines(&entry, line);
-            tools.run(invocation, &mut hand_over).await
+            let mut pass_through = |line: OutputLine| report.pass_through(&entry, line);
+            tools.run(invocation, &mut pass_through).await
         })
     }
 
@@ -258,5 +277,14 @@ impl<'driving, Stop: Future<Output = ()>> Driving<'driving, Stop> {
             }
         }
         ended
+    }
+
+    /// Records that `entry` ended with `outcome`, and shows the report why it failed
+    /// when it did.
+    fn record(&mut self, entry: RunEntry, outcome: Outcome) {
+        self.run.record(&entry, outcome.clone());
+        if outcome.has_failed() {
+            self.report.show_failure(&Failure { entry, outcome });
+        }
     }
 }
