@@ -36,6 +36,12 @@ The run rules at the end of [Pipeline: packages](../../../docs/pipeline.md#packa
   names no package. Once an entry names its package, a report has it with every line, and
   what the terminal writes before a line names the package too
   ([Pipeline: output and exit codes](../../../docs/pipeline.md#output-and-exit-codes)).
+- The terminal names an entry in one place, `Naming` in
+  `crates/adapters/terminal/src/wording.rs`: by its step alone when the run's entries are
+  of one pipeline, and by its pipeline too, as `ci/test`, when they are of several. The
+  prefix, the reason of a failure, the lines of the skipped entries and the last line all
+  use that name. Where the package goes in it, and in which runs it is written, is this
+  task's to say. A pipeline reference already writes a package as `web:check`.
 
 ## Behaviours to test
 

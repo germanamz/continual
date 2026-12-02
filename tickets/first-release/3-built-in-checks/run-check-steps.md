@@ -55,6 +55,11 @@ row and the `toml-config` note in
   stream. A finding line has no stream, so how a check step's finding lines reach the
   report, and on which output, is undecided too
   ([Pipeline: open questions](../../../docs/pipeline.md#open-questions)).
+- The terminal words a failed entry from its `Outcome` alone (`reason` in
+  `crates/adapters/terminal/src/wording.rs`), so a check step that reported findings
+  reads `conventions failed: exit code 1`, with a code that no tool exited with. What
+  Continual prints itself goes to standard error
+  ([Pipeline: output and exit codes](../../../docs/pipeline.md#output-and-exit-codes)).
 - Until this task, `RunDriver::drive` refuses a run that holds a check step before anything
   runs, with `DriveError::CheckSteps` (`invocations_of` in
   `crates/cores/engine/src/pipeline/drive.rs`). Three tests in

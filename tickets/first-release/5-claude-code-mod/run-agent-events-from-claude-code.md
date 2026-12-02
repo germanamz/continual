@@ -21,6 +21,15 @@ output sent back to the agent as the hook's feedback.
 [Harness: agent events](../../../docs/harness.md#agent-events) and the output notes in
 [Harness: design](../../../docs/harness.md#design).
 
+## Carried over
+
+- `Terminal::new` (`crates/adapters/terminal/src/lib.rs`) takes two outputs, any two
+  writers, and hands neither back, so a buffer that is read after the run is one the
+  terminal borrows or shares. It writes what a tool wrote to its standard output to the
+  first, and what the tool wrote to its standard error, with every line of Continual's
+  own, to the second. What a hook's feedback holds of the two is undecided
+  ([Harness: open questions](../../../docs/harness.md#open-questions)).
+
 ## Behaviours to test
 
 - An edit whose mapped steps fail returns their output to the agent as feedback; one whose

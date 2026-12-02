@@ -5,7 +5,7 @@ blocks: tickets/first-release/2-pipeline/run-pipelines-from-the-command-line
 parent: tickets/first-release/2-pipeline/story
 points: 2
 priority: high
-status: pending
+status: completed
 ---
 
 # Report a run on the terminal

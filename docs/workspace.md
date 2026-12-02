@@ -34,6 +34,13 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
   holds a check step, since nothing runs one yet. Behind its `testing` feature the core
   exposes each port's contract suite and its fake
   ([Pipeline](pipeline.md#ports-and-adapters)).
+- The terminal adapter `continual-terminal` exposes `Terminal`, which implements the
+  engine's `Report` on two outputs it is given, any two writers. It writes each line a tool
+  wrote to the output of its stream, bare in a run of a single entry and after the name of
+  its entry in a run of several, and it writes its own lines to standard error: why an
+  entry failed, a line for each entry that a failure skipped, and a last line that names
+  every failed and every skipped entry
+  ([Pipeline](pipeline.md#output-and-exit-codes)). Nothing builds one yet but its tests.
 - The library crate `continual-vocabulary` exposes two plain records: `Location`, a file and
   a line, which prints as `file:line`, and `Located<T>`, a value with the place it is
   written. It also exposes one value object, `Name`, the name rule, with its error type
@@ -50,19 +57,21 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
 | `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions and the pipelines of its `workspace` module, with the configuration input they are built from and the problems they are rejected with, and the run of its `pipeline` module, with its outcomes and its verdict, the use case that drives it, the `ToolRunner` port it is driven through and the `Report` port it is shown through. No I/O and no technology dependencies. |
 | `continual-registry` | `crates/cores/registry/` | The registry core: domain types and, as they arrive, driven-port traits. No I/O and no technology dependencies. |
 | `continual-vocabulary` | `crates/libraries/vocabulary/` | The library crate: the data several cores mean the same way, so far `Location`, `Located<T>` and `Name`. No I/O and no technology dependencies. |
+| `continual-terminal` | `crates/adapters/terminal/` | The terminal adapter: the engine's `Report` on two outputs, with the wording of what Continual prints itself. It depends on the engine and on no external crate. |
 | `continual` | `crates/continual/` | The CLI binary. `main.rs` is the composition root and `cli.rs` the driving adapter, built on clap. |
 | `xtask` | `xtask/` | Repository tooling, the checks behind `cargo xtask` ([Checks](checks.md)). Product crates never depend on it. |
 
-Adapter crates live under `crates/adapters/<name>/`, and none exist yet. A driven port and its
-adapter arrive with the first feature that needs them. The ports are listed in
+Adapter crates live under `crates/adapters/<name>/`, and `continual-terminal` is the first. A
+driven port and its adapter arrive with the first feature that needs them. The ports are listed in
 [Continual's cores](../CONVENTIONS.md#3-continuals-cores), and the design document of each
 area says what its ports ask.
 
 A core that declares a port has a `testing` feature, which compiles its `testing` module:
 the contract suite of each of its ports and the fake that stands in for the adapter (T6).
 The core's own tests enable the feature through a dev-dependency on the crate itself, and
-an adapter's tests enable it to run the suite against the adapter. The engine is the first
-core with one, for `ToolRunner` and `Report`.
+an adapter's tests enable it to run the suite against the adapter, as those of
+`continual-terminal` do for `Report`. The engine is the first core with one, for
+`ToolRunner` and `Report`.
 
 `arch.toml` classifies every crate as core, library crate, composition root, adapter or
 tooling. It names `crates/cores` as the directory that holds the cores, so every crate under
@@ -100,7 +109,8 @@ ports. The rest of both and the other cores are planned.
 | `continual-gate` | `crates/cores/gate/` | The review gate and the blocked commands | [Harness](harness.md#design) |
 
 A core that needs something from outside declares a driven port for it. These adapters answer
-the ports that talk to a technology:
+the ports that talk to a technology. `continual-terminal` is there already, and the others
+are planned:
 
 | Crate | Path | Implements | Designed in |
 | --- | --- | --- | --- |
@@ -234,6 +244,7 @@ tusk.toml                     the Tusk workspace manifest
 crates/cores/engine/          the engine core
 crates/cores/registry/        the registry core
 crates/libraries/vocabulary/  the vocabulary library crate
+crates/adapters/terminal/     the terminal adapter
 crates/continual/             the CLI binary
 xtask/                        the repository checks
 ```
@@ -367,7 +378,9 @@ configuration.
   `StepName::parse`, `PipelineName::parse`, `ProblemKind::InvalidStepName` and
   `ProblemKind::InvalidPipelineName` speak `NameError`, and so does the registry's
   `CheckName::parse`. Neither core re-exports it, and their tests name
-  `continual_vocabulary::NameError`. Nothing says yet whether that is the rule for every
+  `continual_vocabulary::NameError`. The tests of `continual-terminal` build configuration
+input too, and they name the two records by the engine's path, since the adapter depends
+on the engine alone. Nothing says yet whether that is the rule for every
   library type: which path an adapter or a new test writes for the two records, whether
   their re-export goes once the engine's tests name the library crate, which is a guarded
   change, or whether a core re-exports `Finding` when it arrives. The tasks that meet it

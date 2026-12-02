@@ -244,3 +244,14 @@ gated action.
   so Claude Code's permission rules decide, with the deny and ask rules the contributor keeps
   there. Rejected: answering `allow`, which would skip Claude Code's prompt for commands
   nobody approved.
+
+## Open questions
+
+- What a hook's feedback holds of the terminal's two outputs. The terminal writes what a
+  tool wrote to its standard output to one output, and what the tool wrote to its standard
+  error to the other, with the reasons of the failures and the last line
+  ([Pipeline](pipeline.md#output-and-exit-codes)). Take an edit after which `fmt-edited`
+  prints a diff to its standard output and exits with code 1: the diff is on one output
+  and `fmt-edited failed: exit code 1` on the other, and the design above names one
+  buffer. One buffer given as both outputs holds every line in the order written
+  ([Run agent events from Claude Code](../tickets/first-release/5-claude-code-mod/run-agent-events-from-claude-code.md)).

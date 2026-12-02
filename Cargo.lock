@@ -166,6 +166,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "continual-terminal"
+version = "0.1.0"
+dependencies = [
+ "continual-engine",
+]
+
+[[package]]
 name = "continual-vocabulary"
 version = "0.1.0"
 
