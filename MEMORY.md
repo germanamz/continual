@@ -52,7 +52,13 @@ a log of what a session did.
   a tool not being waited for while one of its outputs is open, the lines left after an
   outcome being dropped, a tool whose outputs no thread can read being killed and its
   command not launched, and the four crates that stop a tool, `send_ctrlc` above all,
-  which few use. That an outcome holds its reason is the
+  which few use. And for what the task that stopped every running tool decided in
+  [ports and adapters](docs/pipeline.md#ports-and-adapters) and the decisions, which the
+  contributor was told as a list when the change was ready: a request to stop waking the
+  thread of each command, which stops its own tool, a tool that its time limit was
+  stopping ending as timed out and having 2 seconds left at most, the second after a
+  kill that no request shortens, and the request staying made, so that a tool launched
+  afterwards is stopped too. That an outcome holds its reason is the
   contributor's own choice, and so are three of the terminal's: its own lines on standard
   error, every entry of a run of several pipelines named by its pipeline too, and a
   failed write lost while it goes on writing. Two of the process adapter's are the

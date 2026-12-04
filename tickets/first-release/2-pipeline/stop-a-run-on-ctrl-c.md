@@ -40,6 +40,26 @@ notes in [ports and adapters](../../../docs/pipeline.md#ports-and-adapters).
 - `ctrlc` is in the workspace's dependencies already, with its `termination` feature, for
   the process adapter's `test-tool`. It hears `SIGINT`, `SIGTERM` and `SIGHUP` on Unix and
   every console event on Windows.
+- `ProcessRunner::stop_all` (`crates/adapters/process/src/lib.rs`) stops every running
+  tool, each with its children: asked to stop, killed 2 seconds later, and its command
+  ended as killed. The outputs get one more second after a kill, so a command that a
+  request stops ends within 3 seconds of it. The request stays made, and a
+  `ProcessRunner` serves one run: a tool launched after the request is stopped at once.
+- A tool that is being stopped at its time limit when the request comes ends as timed
+  out, not as killed ([Pipeline: decisions](../../../docs/pipeline.md#decisions)), so
+  an interrupted run can report a step as `timed out after …` beside the killed ones.
+  The port's text for `stop_all` (`crates/cores/engine/src/pipeline/tool_runner.rs`)
+  says each running command ends as killed and does not name that case, the suite does
+  not cover it, and the fake ends every running command as killed.
+- What a request that reaches no process means is open
+  ([Pipeline: open questions](../../../docs/pipeline.md#open-questions)). On Windows
+  the adapter asks a tool to stop with `CTRL_BREAK`, which goes through Continual's
+  console, so a test that starts the real binary without one sees its tools killed
+  after the 2 seconds and never asked.
+- The adapter's own tests show a tool being asked, killed and stopped with its children
+  (`crates/adapters/process/tests/process.rs`), with `test-tool`, which cargo hands to
+  that package's tests alone. A test of the real binary needs tools of its own that run
+  until they are stopped and show that they are gone.
 
 ## Behaviours to test
 

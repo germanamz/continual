@@ -204,7 +204,9 @@ gives up, so every step runs with a time limit, a tool step and a check step ali
   since whoever interrupted is waiting. It skips the entries not started, reports the
   outcome of every finished one, and exits with code 130. So does telling it to stop
   (`SIGTERM` or `SIGHUP` on Unix, closing its console on Windows), as a cancelled CI job or
-  a harness that gives up on a hook does, so no tool outlives Continual.
+  a harness that gives up on a hook does, so no tool outlives Continual. A tool that
+  Continual is stopping at its timeout just then has those 2 seconds left at most, and
+  its step still fails as timed out.
 - A check step runs inside Continual, so there is no process to stop. When it runs past its
   timeout, Continual stops waiting for its checks and the step fails with
   `timed out after 20m`, like a tool step.
@@ -793,8 +795,19 @@ bridge:
   process group on Unix and the job object on Windows. The command then ends as timed
   out, whatever its tool exited with.
 
-  The command's thread waits for the two outputs first, and only once both have ended
-  for the tool's exit, which it looks for every millisecond. On Unix a process group has
+  Asked to stop every running command, the adapter stops each tool that still runs the
+  same way and kills what is left 2 seconds later, not 10. Such a command ends as
+  killed, whatever its tool exits with. A tool that is being stopped at its time limit
+  when the request comes has 2 seconds left from then, and no longer than was left of
+  its 10, and its command ends as timed out all the same. The request stays made for
+  as long as the runner lives, so the tool of a command that is first polled afterwards
+  is launched and stopped like the others.
+
+  A tool is stopped on the thread of its command, the only one that waits for it. That
+  thread waits for the two outputs first, and only once both have ended for the tool's
+  exit, which it looks for every millisecond. Until then it sleeps, and three things
+  wake it: the end of an output, from the thread that read it; the request to stop,
+  from whoever makes it; and the end of its time limit. On Unix a process group has
   the number of the tool that leads it, and that number stays the tool's own until the
   tool is waited for. So for as long as an output is open, which is as long as a signal
   may still be sent, the signal reaches the tool's group and no other.
@@ -802,8 +815,9 @@ bridge:
   What was killed is gone at once, and its outputs end with it, so every line is handed
   over before the outcome. A process that left the tool's process group is out of reach
   and can hold an output open all the same. The adapter gives the outputs one more
-  second after the kill and then ends the command. The threads that read them go on
-  until the outputs end, and the mailbox keeps nothing that is left after the outcome.
+  second after the kill, which no request to stop shortens, and then ends the command.
+  The threads that read them go on until the outputs end, and the mailbox keeps nothing
+  that is left after the outcome.
 
   The standard library signals no process group and knows no job object, and `unsafe`
   code is forbidden, so three crates do that for the adapter
@@ -817,11 +831,10 @@ bridge:
   crate's tests enable, so no build of Continual holds it. A `test-tool` that is to be
   asked to stop hears the request through `ctrlc`, a dependency of that feature alone.
 
-  > Planned: [Stop every running tool](../tickets/first-release/2-pipeline/stop-every-running-tool.md)
+  > Planned: [Stop a run on Ctrl-C](../tickets/first-release/2-pipeline/stop-a-run-on-ctrl-c.md)
 
-  The composition root turns Ctrl-C, and a signal that tells Continual to stop, into a
-  request to stop every running command, on which the adapter waits 2 seconds, and not
-  the 10 of a time limit, before it kills what is left.
+  The composition root turns Ctrl-C, and a signal that tells Continual to stop, into the
+  request to stop every running command.
 - `terminal` is the `Terminal` of `continual-terminal`. It writes to the two outputs the
   composition root gives it, which are any two writers: standard output and standard error
   for the CLI, or buffers that the harness adapter returns as the hook's response
@@ -1002,6 +1015,26 @@ on that runtime, and maps the verdict to the exit code (A2).
   is over, since the standard library waits for an exit with no limit. A tool it finds
   exited is signalled no more: its command has ended. Rejected: a third thread that
   blocks until the tool exits, which frees the number the moment the tool is gone.
+- **A request to stop wakes the thread of each command, which stops its own tool.** Only
+  that thread knows whether its tool was waited for, and a tool is signalled only before
+  that. So whoever makes the request signals nothing: the request is kept, and each
+  thread that sleeps while its tool runs is woken and stops the tool itself, as it does
+  at a time limit. Take a run of eight tools that is interrupted: eight threads wake
+  once, and each asks its own tool to stop. Rejected: signalling every tool from the
+  thread that makes the request, which can reach a tool that was waited for in that
+  moment, whose number another program's group may have by then; and a thread that
+  wakes every few milliseconds to look for a request, for the whole time its tool runs,
+  when a request comes once at most.
+- **What stopped a tool first says how its command ended.** Take a step with a time
+  limit of 20 minutes whose tool ignores `SIGTERM`, and a Ctrl-C 3 seconds after that
+  limit was over. The tool was asked to stop at its limit and had 7 of its 10 seconds
+  left. It is killed 2 seconds after the Ctrl-C, and its command ends as timed out
+  after 20 minutes, since its time limit is what stopped it. A Ctrl-C that comes with 1
+  second left changes nothing: the tool is killed at the end of its 10 seconds.
+  Rejected: ending such a command as killed, which hides that the step ran past its
+  limit; leaving the tool the rest of its 10 seconds, which whoever interrupted would
+  wait for; and 2 seconds from the request whatever is left, which leaves a tool that
+  hangs more than the 10 seconds of its time limit.
 - **A tool's two outputs are read on two threads.** A tool writes to its standard output
   and its standard error as it likes, and the platform holds only so much of each for a
   reader that is not reading it. Take a tool that writes a long log to standard error
@@ -1189,7 +1222,7 @@ on that runtime, and maps the verdict to the exit code (A2).
   request that was heard from one that was not: the tool gets its 10 seconds, or the 2
   of an interrupt, and is killed then, having had no chance to clean up. It could kill
   at once when it knows that nobody was asked, or ask another way
-  ([Stop every running tool](../tickets/first-release/2-pipeline/stop-every-running-tool.md)).
+  ([Stop a run on Ctrl-C](../tickets/first-release/2-pipeline/stop-a-run-on-ctrl-c.md)).
 - Whether one `depends_on` may name the same entry, or the same pipeline, twice, as in
   `depends_on = ["fmt", "fmt"]`. The workspace accepts it and keeps both items as written,
   and a run counts such a dependency once.

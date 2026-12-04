@@ -47,8 +47,9 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
   that is closed, and hands over each line the tool writes as the line ends. A command
   ends as passed, failed with its exit code, killed, timed out, missing program or not
   launched. A tool that runs past its time limit is stopped with every process it
-  started: asked to stop, and killed 10 seconds later. The adapter stops nothing on
-  request yet ([Pipeline](pipeline.md#ports-and-adapters)). Nothing builds one yet but
+  started: asked to stop, and killed 10 seconds later. Once the adapter is asked to stop
+  every command, it stops each running tool the same way and kills what is left 2
+  seconds later ([Pipeline](pipeline.md#ports-and-adapters)). Nothing builds one yet but
   its tests.
 - The library crate `continual-vocabulary` exposes two plain records: `Location`, a file and
   a line, which prints as `file:line`, and `Located<T>`, a value with the place it is
@@ -81,9 +82,8 @@ A core that declares a port has a `testing` feature, which compiles its `testing
 the contract suite of each of its ports and the fake that stands in for the adapter (T6).
 The core's own tests enable the feature through a dev-dependency on the crate itself, and
 an adapter's tests enable it to run the suite against the adapter, as those of
-`continual-terminal` do for `Report` and those of `continual-process` for the parts of the
-`ToolRunner` suite it passes so far. The engine is the first core with one, for
-`ToolRunner` and `Report`.
+`continual-terminal` do for `Report` and those of `continual-process` for `ToolRunner`.
+The engine is the first core with one, for `ToolRunner` and `Report`.
 
 `arch.toml` classifies every crate as core, library crate, composition root, adapter or
 tooling. It names `crates/cores` as the directory that holds the cores, so every crate under
@@ -121,8 +121,8 @@ ports. The rest of both and the other cores are planned.
 | `continual-gate` | `crates/cores/gate/` | The review gate and the blocked commands | [Harness](harness.md#design) |
 
 A core that needs something from outside declares a driven port for it. These adapters answer
-the ports that talk to a technology. `continual-terminal` is there already, and so is
-`continual-process`, which stops nothing on request yet. The others are planned:
+the ports that talk to a technology. `continual-terminal` and `continual-process` are
+there already. The others are planned:
 
 | Crate | Path | Implements | Designed in |
 | --- | --- | --- | --- |

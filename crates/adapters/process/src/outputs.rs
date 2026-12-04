@@ -3,12 +3,11 @@
 use core::convert::Infallible;
 use std::io::{self, BufRead as _, BufReader, Read};
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread;
 
 use continual_engine::pipeline::{OutputLine, OutputStream};
 
-use crate::deadline::Deadline;
 use crate::launch::Tool;
 use crate::mailbox::{Event, Mailbox};
 
@@ -17,7 +16,8 @@ use crate::mailbox::{Event, Mailbox};
 /// Each is read on a thread of its own, since each is read until it ends and a tool
 /// writes to both as it likes. An output ends once the tool and every process that
 /// got it from the tool have closed it or are gone. The threads do not end before
-/// that, so whoever waits for them waits with a deadline.
+/// that, so whoever waits for them waits with a deadline. Each wakes the thread that
+/// had the outputs read, as its output ends, in case that thread sleeps until then.
 pub(crate) struct Outputs {
     /// What the two threads hold the other end of, and send nothing through: it is
     /// closed once both have ended.
@@ -39,16 +39,15 @@ impl Outputs {
         Ok(Self { reading })
     }
 
-    /// Waits until both outputs have ended, for no longer than `deadline` allows,
-    /// and says whether they have.
-    pub(crate) fn end_by(&self, deadline: Deadline) -> bool {
-        let waited = self.reading.recv_timeout(deadline.left());
-        matches!(waited, Err(RecvTimeoutError::Disconnected))
+    /// Whether both outputs have ended.
+    pub(crate) fn have_ended(&self) -> bool {
+        matches!(self.reading.try_recv(), Err(TryRecvError::Disconnected))
     }
 }
 
 /// Starts a thread that reads `output` to its end as [`hand_over`] does, and holds
-/// `reader` until then.
+/// `reader` until then. It lets go of `reader` first and then wakes the thread that
+/// started it, which so finds the output ended.
 fn read_on_a_thread(
     output: Option<impl Read + Send + 'static>,
     stream: OutputStream,
@@ -56,9 +55,11 @@ fn read_on_a_thread(
     reader: Sender<Infallible>,
 ) -> io::Result<()> {
     let events = Arc::clone(events);
+    let waiting = thread::current();
     thread::Builder::new().spawn(move || {
         hand_over(output, stream, &events);
         drop(reader);
+        waiting.unpark();
     })?;
     Ok(())
 }
