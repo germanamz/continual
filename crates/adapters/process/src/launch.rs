@@ -1,15 +1,27 @@
-//! Launching a command: the program it names, started in its directory.
+//! Launching a command: the program it names, started in its directory as a tool
+//! that can be stopped with every process it starts.
+
+#[cfg(unix)]
+mod unix;
+#[cfg(windows)]
+mod windows;
 
 use std::path::{self, Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 
 use continual_engine::pipeline::{Invocation, Outcome};
+
+#[cfg(unix)]
+pub(crate) use unix::Tool;
+#[cfg(windows)]
+pub(crate) use windows::Tool;
 
 use crate::lookup;
 
 /// Launches the command of `invocation` in its directory, with Continual's own
 /// environment, a standard input that is closed, and a pipe for each of its two
-/// outputs.
+/// outputs. The tool runs apart from Continual, in a group that holds every process
+/// it starts.
 ///
 /// # Errors
 ///
@@ -18,7 +30,7 @@ use crate::lookup;
 /// [`Outcome::MissingProgram`] when no file is the program it names, and
 /// [`Outcome::NotLaunched`] again when that file is there and the platform does not
 /// launch it. Each reason starts with the path it is about, from the root.
-pub(crate) fn launch(invocation: &Invocation) -> Result<Child, Outcome> {
+pub(crate) fn launch(invocation: &Invocation) -> Result<Tool, Outcome> {
     let directory = &absolute(&invocation.directory);
     if !directory.is_dir() {
         let reason = format!("{}: not a directory", directory.display());
@@ -33,7 +45,7 @@ pub(crate) fn launch(invocation: &Invocation) -> Result<Child, Outcome> {
     launching.args(&command.arguments).current_dir(directory);
     launching.stdin(Stdio::null());
     launching.stdout(Stdio::piped()).stderr(Stdio::piped());
-    launching.spawn().map_err(|error| {
+    Tool::start(launching).map_err(|error| {
         let reason = format!("{}: {error}", file.display());
         Outcome::NotLaunched { reason }
     })

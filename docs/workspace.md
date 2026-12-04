@@ -45,9 +45,11 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
   engine's `ToolRunner` on real programs. It launches each command on a thread of its
   own, in the command's directory, with Continual's environment and a standard input
   that is closed, and hands over each line the tool writes as the line ends. A command
-  ends as passed, failed with its exit code, killed, missing program or not launched. It
-  keeps no time limit yet and stops nothing on request
-  ([Pipeline](pipeline.md#ports-and-adapters)). Nothing builds one yet but its tests.
+  ends as passed, failed with its exit code, killed, timed out, missing program or not
+  launched. A tool that runs past its time limit is stopped with every process it
+  started: asked to stop, and killed 10 seconds later. The adapter stops nothing on
+  request yet ([Pipeline](pipeline.md#ports-and-adapters)). Nothing builds one yet but
+  its tests.
 - The library crate `continual-vocabulary` exposes two plain records: `Location`, a file and
   a line, which prints as `file:line`, and `Located<T>`, a value with the place it is
   written. It also exposes one value object, `Name`, the name rule, with its error type
@@ -65,7 +67,7 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
 | `continual-registry` | `crates/cores/registry/` | The registry core: domain types and, as they arrive, driven-port traits. No I/O and no technology dependencies. |
 | `continual-vocabulary` | `crates/libraries/vocabulary/` | The library crate: the data several cores mean the same way, so far `Location`, `Located<T>` and `Name`. No I/O and no technology dependencies. |
 | `continual-terminal` | `crates/adapters/terminal/` | The terminal adapter: the engine's `Report` on two outputs, with the wording of what Continual prints itself. It depends on the engine and on no external crate. |
-| `continual-process` | `crates/adapters/process/` | The process adapter: the engine's `ToolRunner` on real programs, launched with `std::process`. It depends on the engine and on no external crate. Its `test-tool` feature builds `test-tool`, the program its tests run as a tool. |
+| `continual-process` | `crates/adapters/process/` | The process adapter: the engine's `ToolRunner` on real programs, launched with `std::process`. Beside the engine it depends on the crates that stop a tool with every process it started: `rustix` on Unix, and `process-wrap` and `send_ctrlc` on Windows. Its `test-tool` feature builds `test-tool`, the program its tests run as a tool, with `ctrlc`. |
 | `continual` | `crates/continual/` | The CLI binary. `main.rs` is the composition root and `cli.rs` the driving adapter, built on clap. |
 | `xtask` | `xtask/` | Repository tooling, the checks behind `cargo xtask` ([Checks](checks.md)). Product crates never depend on it. |
 
@@ -120,8 +122,7 @@ ports. The rest of both and the other cores are planned.
 
 A core that needs something from outside declares a driven port for it. These adapters answer
 the ports that talk to a technology. `continual-terminal` is there already, and so is
-`continual-process`, which keeps no time limit yet and stops nothing on request. The others
-are planned:
+`continual-process`, which stops nothing on request yet. The others are planned:
 
 | Crate | Path | Implements | Designed in |
 | --- | --- | --- | --- |
@@ -353,11 +354,25 @@ configuration.
   released `continual` can take over ([Checks: self-hosting](checks.md#self-hosting)).
 - **Adapters use the libraries `xtask` already uses.** `toml` and serde for configuration,
   `std::process` for tools and git, and `ra-ap-rustc_lexer`, `syn` and `toml` for Rust. What
-  those do not cover is added by the task that first needs it, with its reason (G8): signalling
-  a process group, Windows job objects and catching Ctrl-C in the adapters and the composition
-  root, where `unsafe` code is forbidden; a runtime that executes a run's futures, in the
-  composition root; and regular expressions in the execution context, with globs beside them
-  if matching them needs a library.
+  those do not cover is added by the task that first needs it, with its reason (G8):
+  catching Ctrl-C in the composition root, where `unsafe` code is forbidden; a runtime that
+  executes a run's futures, in the composition root; and regular expressions in the
+  execution context, with globs beside them if matching them needs a library.
+- **Three crates stop a tool with every process it started, since `unsafe` code is
+  forbidden.** The standard library launches a program in a process group of its own and
+  goes no further: it signals no group, knows no job object and sends no console event.
+  Each of those is a call into the platform, which Continual's own code may not make. So
+  the process adapter depends on `rustix` on Unix, for `SIGTERM` and `SIGKILL` to a
+  process group, and on Windows on `process-wrap`, for the job object, and on
+  `send_ctrlc`, for `CTRL_BREAK`. `process-wrap` launches the tool suspended and lets it
+  run once it is in its job, so no process the tool starts is outside the job. The
+  crate's `test-tool` hears a request to stop through `ctrlc`, which only the feature
+  that builds it depends on. Rejected: `nix` for the signals, a second crate for what
+  `rustix` does, which the tests' `tempfile` brings in already; `win32job` for the job
+  object, which takes a tool only once it runs, so a process the tool starts at once
+  can be outside the job; `process-wrap` on Unix too, which needs `nix` there for the
+  one thing the standard library lacks, the signal; and the `windows` crate alone, whose
+  every call is `unsafe`.
 - **Cores get third-party libraries through the execution context.** A core that needs what
   a third-party library does, as the commit-messages core needs regular expressions, declares
   a port for it, and the `context` adapter answers. Every core's allow-list stays empty, and

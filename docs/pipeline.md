@@ -196,6 +196,9 @@ gives up, so every step runs with a time limit, a tool step and a check step ali
   tool's job object on Windows).
 - The step then fails with `timed out after 20m`, and it counts as failed for `required`, so a
   timed-out required entry skips its downstream like any other failure.
+- A step that timed out has ended once what is left of its tool is killed. On Unix a process
+  that left the tool's process group, as a daemon does, is out of Continual's reach: it runs
+  on, and what it writes afterwards is not passed on.
 - Interrupting Continual (Ctrl-C) stops every running tool and every process it started: it
   asks them to stop as a timeout does, and kills whatever is left after 2 seconds, not 10,
   since whoever interrupted is waiting. It skips the entries not started, reports the
@@ -767,13 +770,13 @@ bridge:
   values too. Whether the graphs are valid is decided in the engine.
 - `process` is the `ProcessRunner` of `continual-process`, built on `std::process`. It
   launches a command when the command's future is first polled, on a thread of the
-  command's own, so the futures of several commands make progress side by side. That
-  thread reads the tool's standard output line by line, and a second one its standard
-  error. Each line goes into a mailbox that the future empties when it is polled, and the
-  thread wakes the future for every line it leaves there and for the outcome, which it
-  leaves last: a command has ended once its tool has exited and both its outputs have
-  ended. A tool that exits with code 0 passed, one that exits with another code failed
-  with that code, and one that a signal ended was killed.
+  command's own, so the futures of several commands make progress side by side. Two more
+  threads read the tool's standard output and its standard error line by line. Each line
+  goes into a mailbox that the future empties when it is polled, and whoever leaves
+  something there wakes the future. The command's own thread waits for the command to end
+  and leaves the outcome last: a command has ended once both its outputs have ended and
+  its tool has exited. A tool that exits with code 0 passed, one that exits with another
+  code failed with that code, and one that a signal ended was killed.
 
   The adapter finds a command's program itself, as [commands](#commands) says, and hands
   the platform a whole path. A program that is no file is an outcome of its own, missing
@@ -782,17 +785,37 @@ bridge:
   starts with the path it is about, such as
   `/repository/scripts/check: Permission denied (os error 13)`.
 
+  The adapter enforces each command's time limit (A3), and it measures the time itself,
+  so the engine needs no clock. It starts every tool in a process group of its own, and
+  on Windows in a job object as well, so stopping a tool stops everything the tool
+  started. A command that has not ended once its limit is over is stopped: the adapter
+  asks the tool's process group to stop, and 10 seconds later it kills what is left, the
+  process group on Unix and the job object on Windows. The command then ends as timed
+  out, whatever its tool exited with.
+
+  The command's thread waits for the two outputs first, and only once both have ended
+  for the tool's exit, which it looks for every millisecond. On Unix a process group has
+  the number of the tool that leads it, and that number stays the tool's own until the
+  tool is waited for. So for as long as an output is open, which is as long as a signal
+  may still be sent, the signal reaches the tool's group and no other.
+
+  What was killed is gone at once, and its outputs end with it, so every line is handed
+  over before the outcome. A process that left the tool's process group is out of reach
+  and can hold an output open all the same. The adapter gives the outputs one more
+  second after the kill and then ends the command. The threads that read them go on
+  until the outputs end, and the mailbox keeps nothing that is left after the outcome.
+
+  The standard library signals no process group and knows no job object, and `unsafe`
+  code is forbidden, so three crates do that for the adapter
+  ([Workspace](workspace.md#decisions)): `rustix` signals the process group on Unix,
+  `process-wrap` starts a tool in its job object on Windows and ends that job, and
+  `send_ctrlc` sends `CTRL_BREAK`.
+
   The adapter's tests run real programs. Most are one program of the crate's own,
   `test-tool`, which behaves in the one way its first argument names, the same on Linux,
   macOS and Windows. It is built only with the crate's `test-tool` feature, which the
-  crate's tests enable, so no build of Continual holds it.
-
-  > Planned: [Launch tools with time limits](../tickets/first-release/2-pipeline/launch-tools-with-time-limits.md)
-
-  The adapter enforces each command's time limit (A3): it starts every tool in a process
-  group of its own, and on Windows in a job object as well, so stopping a tool stops
-  everything the tool started, and it measures the time itself, so the engine needs no
-  clock.
+  crate's tests enable, so no build of Continual holds it. A `test-tool` that is to be
+  asked to stop hears the request through `ctrlc`, a dependency of that feature alone.
 
   > Planned: [Stop every running tool](../tickets/first-release/2-pipeline/stop-every-running-tool.md)
 
@@ -958,6 +981,27 @@ on that runtime, and maps the verdict to the exit code (A2).
   lines still to come or hands them over after the outcome; and a second, shorter limit
   for outputs left open, which is one more setting for what the time limit bounds
   already.
+- **A command that timed out ends a second after its tool is killed, whatever is left.**
+  Take a step whose tool starts a daemon, which puts itself in a process group of its
+  own and keeps the tool's outputs, and which then runs past its time limit. The request
+  to stop and the kill reach the tool and not the daemon, so the outputs stay open. The
+  adapter gives them one second after the kill, in which the last lines of what was
+  killed are handed over, and then ends the command as timed out. The daemon runs on,
+  and nothing it writes afterwards is passed on. What a tool starts out of Continual's
+  reach is the repository's concern, like what it leaves behind when it passes. Rejected:
+  waiting for the outputs to end, which holds the run up for as long as the daemon
+  lives, the very thing a time limit is there to prevent; and ending the command at the
+  kill, which can lose the last lines of the tool that was killed.
+- **A tool is not waited for while one of its outputs is open.** Take a tool that starts
+  a daemon in a process group of the daemon's own, which keeps the tool's outputs, and
+  that exits long before its step's time limit. Its own process group is empty then.
+  Had the adapter waited for the tool as it exited, the number of that group would be
+  free, and the platform could give it to another program's group before the limit is
+  over and the group is signalled. So the adapter waits for the outputs first, and looks
+  for the tool's exit only once both have ended, every millisecond until the time limit
+  is over, since the standard library waits for an exit with no limit. A tool it finds
+  exited is signalled no more: its command has ended. Rejected: a third thread that
+  blocks until the tool exits, which frees the number the moment the tool is gone.
 - **A tool's two outputs are read on two threads.** A tool writes to its standard output
   and its standard error as it likes, and the platform holds only so much of each for a
   reader that is not reading it. Take a tool that writes a long log to standard error
@@ -1139,6 +1183,13 @@ on that runtime, and maps the verdict to the exit code (A2).
 - How a check step's finding lines reach `Report`, and on which output. `Report` passes
   through lines that a tool wrote to one of its two streams, and a finding line has no
   stream ([Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md)).
+- What a request to stop that reaches no process means. On Windows the request is
+  `CTRL_BREAK`, which goes through Continual's console, so a Continual that was started
+  without one, as a harness can start a hook, asks no tool. The adapter does not tell a
+  request that was heard from one that was not: the tool gets its 10 seconds, or the 2
+  of an interrupt, and is killed then, having had no chance to clean up. It could kill
+  at once when it knows that nobody was asked, or ask another way
+  ([Stop every running tool](../tickets/first-release/2-pipeline/stop-every-running-tool.md)).
 - Whether one `depends_on` may name the same entry, or the same pipeline, twice, as in
   `depends_on = ["fmt", "fmt"]`. The workspace accepts it and keeps both items as written,
   and a run counts such a dependency once.

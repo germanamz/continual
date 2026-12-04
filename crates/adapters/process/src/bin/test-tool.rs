@@ -4,7 +4,7 @@
 use core::time::Duration;
 use std::io;
 use std::path::Path;
-use std::process::ExitCode;
+use std::process::{self, Child, Command, ExitCode};
 use std::{env, fs, thread};
 
 /// The code the tool exits with when it is to fail.
@@ -23,6 +23,10 @@ const GAVE_UP: u8 = 66;
 /// The file that tells a tool that runs on that it is enough.
 const ENOUGH: &str = "enough";
 
+/// The file a tool that runs on leaves as it finds [`ENOUGH`], which shows that it was
+/// still running then.
+const HAD_ENOUGH: &str = "had-enough";
+
 /// How often a tool that runs on looks for [`ENOUGH`] before it gives up: for half a
 /// minute, so a test that fails leaves no tool behind for long.
 const LOOKS: u16 = 3000;
@@ -40,6 +44,12 @@ fn main() -> ExitCode {
         "passes" => pass(),
         "fails" => Ok(ExitCode::from(FAILING_EXIT_CODE)),
         "runs-on" => run_on(),
+        "stops-when-asked" => stop_when_asked(),
+        "runs-on-when-asked" => run_on_when_asked(),
+        "starts-a-child" => start_a_child().and_then(|_child| until_enough()),
+        "leaves-a-child" => start_a_child().map(|_child| ExitCode::SUCCESS),
+        #[cfg(unix)]
+        "starts-a-child-apart" => start_a_child_apart().and_then(|_child| until_enough()),
         "leaves-a-file" => leave_a_file(),
         "environment" => write_the_variable(&arguments.next().unwrap_or_default()),
         "writes-no-text" => write_to(io::stdout(), b"\xff\xfe\r\n"),
@@ -59,16 +69,64 @@ fn pass() -> io::Result<ExitCode> {
 }
 
 /// Writes `started` with a line feed to standard output at once, and then runs on
-/// until the directory it runs in holds a file named [`ENOUGH`].
+/// until it has enough.
 fn run_on() -> io::Result<ExitCode> {
     write_to(io::stdout(), b"started\n")?;
+    until_enough()
+}
+
+/// Runs on until the directory it runs in holds a file named [`ENOUGH`], and leaves
+/// [`HAD_ENOUGH`] there as it ends.
+fn until_enough() -> io::Result<ExitCode> {
     for _ in 0..LOOKS {
         if Path::new(ENOUGH).exists() {
+            fs::write(HAD_ENOUGH, "")?;
             return Ok(ExitCode::SUCCESS);
         }
         thread::sleep(BETWEEN_LOOKS);
     }
     Ok(ExitCode::from(GAVE_UP))
+}
+
+/// Runs on as [`run_on`] does, until it is asked to stop: it then writes
+/// `asked to stop` with a line feed to standard output and exits with code 0.
+fn stop_when_asked() -> io::Result<ExitCode> {
+    when_asked_to_stop(|| {
+        let _ = write_to(io::stdout(), b"asked to stop\n");
+        process::exit(0);
+    })?;
+    run_on()
+}
+
+/// Runs on as [`run_on`] does, and goes on when it is asked to stop: it then only
+/// writes `asked to stop` with a line feed to standard output.
+fn run_on_when_asked() -> io::Result<ExitCode> {
+    when_asked_to_stop(|| {
+        let _ = write_to(io::stdout(), b"asked to stop\n");
+    })?;
+    run_on()
+}
+
+/// Has the tool do `this` when it is asked to stop, by `SIGTERM` on Unix and by
+/// `CTRL_BREAK` on Windows, in place of ending at once.
+fn when_asked_to_stop(this: impl FnMut() + Send + 'static) -> io::Result<()> {
+    ctrlc::set_handler(this).map_err(io::Error::other)
+}
+
+/// Starts a tool of its own that runs on as [`run_on`] does, with the outputs of
+/// this one.
+fn start_a_child() -> io::Result<Child> {
+    Command::new(env::current_exe()?).arg("runs-on").spawn()
+}
+
+/// Starts a child as [`start_a_child`] does, in a process group of the child's own,
+/// which a signal to the group of this tool does not reach.
+#[cfg(unix)]
+fn start_a_child_apart() -> io::Result<Child> {
+    use std::os::unix::process::CommandExt as _;
+
+    let mut child = Command::new(env::current_exe()?);
+    child.arg("runs-on").process_group(0).spawn()
 }
 
 /// Leaves a file named `was-here` in the directory it runs in.

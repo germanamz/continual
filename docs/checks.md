@@ -36,7 +36,7 @@ This document describes how the checks work and why they are built this way.
 - **One implementation per check.** Claude Code hooks, lefthook and GitHub Actions all call
   the same `cargo xtask` commands. Each check is a pure function over source text or data.
   Launching external tools is thin glue in `xtask/src/runner.rs`, the only code excluded from
-  coverage and mutation testing.
+  coverage, and excluded from mutation testing too.
 - **CI inputs are flags.** The commit range, pull-request title and body, labels and base ref
   reach xtask as explicit arguments (`--range`, `--title`, `--body`, `--labels`, `--base`).
   That logic is therefore tested locally, and the workflows only pass `github.event` values in.
@@ -108,9 +108,11 @@ This document describes how the checks work and why they are built this way.
   is a violation, and one without a library crate is not.
 - **`mutants`** runs `cargo mutants --in-diff` on the changes since the merge base, untracked
   files included, with the settings in `.cargo/mutants.toml`: nextest as the test tool, a copy
-  of `.git` in each scratch tree (the arch check lists files through git), and `runner.rs`
-  excluded. Any missed mutant fails, and so does a mutant under which the tests run past
-  the time limit, as a loop that no longer ends does: the tests must fail it, and not hang.
+  of `.git` in each scratch tree (the arch check lists files through git), and two files
+  excluded: `runner.rs`, and `crates/adapters/process/src/launch/windows.rs`, which only
+  Windows compiles. Any missed mutant fails, and so does a mutant under which the tests run
+  past the time limit, as a loop that no longer ends does: the tests must fail it, and not
+  hang.
 - **`attribution`** rejects AI co-author trailers, session trailers and links, and
   "generated with" lines in a commit message file, a commit range, a pull-request title or a
   pull-request body. Human co-authors and ordinary prose pass.
@@ -279,6 +281,18 @@ Continual is built.
   `xtask`.
 - **Coverage minimums are Continual's own**, since the research sets none. `runner.rs` is the only
   exclusion, because every decision it runs is tested elsewhere.
+- **A file that one platform alone compiles is left out of mutation testing.** Take
+  `crates/adapters/process/src/launch/windows.rs`, which starts a tool in a job object and
+  is compiled on Windows alone. cargo-mutants reads no `cfg`, so it mutates the file
+  wherever it runs. The mutants run on Linux in CI, where the file is not built: the
+  build passes, every test passes, and each mutant is reported as missed, as on any
+  machine that is not Windows. So the file is excluded by name in `.cargo/mutants.toml`,
+  a change the guard
+  puts before a contributor, and the Windows job of the test matrix runs what the file
+  does. Such a file holds only the calls its platform needs, so that what is left out
+  stays small. Rejected: `#[mutants::skip]` on each function, which adds a dependency and
+  leaves code out of mutation testing with no change to a guarded file; and a second
+  mutants job on Windows, which repeats the slowest check for one file.
 - **Windows is in the test matrix** because Continual reads repositories on every platform,
   where path separators and line endings differ.
 - **Failing paths are proven by fixture tests, not by a throwaway pull request** with

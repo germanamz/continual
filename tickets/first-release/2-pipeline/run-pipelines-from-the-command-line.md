@@ -74,9 +74,12 @@ adapters into the engine core.
 - The process adapter is `ProcessRunner::new()` (`crates/adapters/process/src/lib.rs`),
   which takes nothing: it reads `PATH`, and `PATHEXT` on Windows, from Continual's
   environment as it launches each command. It wakes the future of a command from the
-  command's own thread, so the runtime must wait to be woken and not poll in a loop. It
-  keeps no time limit before [Launch tools with time limits](launch-tools-with-time-limits.md)
-  and stops nothing before [Stop every running tool](stop-every-running-tool.md).
+  command's own threads, so the runtime must wait to be woken and not poll in a loop. It
+  stops a tool at its time limit, and stops nothing on request before
+  [Stop every running tool](stop-every-running-tool.md).
+- Every tool runs in a process group of its own, so a Ctrl-C at the terminal reaches
+  Continual and none of its tools. Before [Stop a run on Ctrl-C](stop-a-run-on-ctrl-c.md),
+  interrupting `continual run` ends Continual and leaves its tools running.
 - A step's program is found as [Pipeline: commands](../../../docs/pipeline.md#commands)
   says, a relative path from the directory the step runs in. The steps of a fixture
   repository need programs that Linux, macOS and Windows all have, and `cargo` is one

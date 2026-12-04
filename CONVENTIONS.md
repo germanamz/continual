@@ -278,7 +278,10 @@ Crates by role:
 Coverage minimums (`cargo xtask coverage`): workspace lines 90%, workspace functions 90%,
 each core's lines and each library crate's lines 95%. Only `xtask/src/runner.rs`, which
 launches external tools and makes no decisions, is excluded. Mutation testing
-(`cargo xtask mutants`) must report no missed mutants in the diff.
+(`cargo xtask mutants`) must report no missed mutants in the diff. It leaves out `runner.rs`
+too, and `crates/adapters/process/src/launch/windows.rs`, which only Windows compiles: where
+the mutants run, no test can fail for a mutant of it, and the Windows job of the test matrix
+runs what it does.
 
 ### Cross-cutting concerns (X)
 

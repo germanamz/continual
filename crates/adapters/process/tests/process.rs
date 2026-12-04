@@ -19,9 +19,9 @@ use continual_engine::pipeline::{
     Invocation, Outcome, OutputLine, OutputStream, RunningTool, ToolRunner,
 };
 use continual_engine::testing::{
-    ContractCommands, FAILING_EXIT_CODE, fails_a_command_that_exits_with_another_code,
-    finds_no_program_that_does_not_exist, hands_over_what_a_command_writes,
-    launches_no_command_that_cannot_be_launched,
+    ContractCommands, FAILING_EXIT_CODE, SHORT_TIME_LIMIT, ends_a_command_at_its_time_limit,
+    fails_a_command_that_exits_with_another_code, finds_no_program_that_does_not_exist,
+    hands_over_what_a_command_writes, launches_no_command_that_cannot_be_launched,
 };
 use continual_engine::workspace::Command;
 use continual_process::ProcessRunner;
@@ -406,4 +406,169 @@ fn a_tool_runs_to_its_end_while_another_runs_on() {
     assert_eq!(outcome, Outcome::Failed { exit_code });
     write(&directory.path().join(ENOUGH), "");
     assert_eq!(block_on(running.tool), Outcome::Passed);
+}
+
+/// How long a tool that was asked to stop at its time limit gets before what is left
+/// of it is killed.
+const TIME_TO_STOP: Duration = Duration::from_secs(10);
+
+/// How long a test waits for a command that ends only once its tool is killed: longer
+/// than [`TIME_TO_STOP`], and shorter than the half minute after which a tool that runs
+/// on gives up by itself.
+const LONG_PATIENCE: Duration = Duration::from_secs(20);
+
+/// The file a tool that runs on leaves in its directory as it finds [`ENOUGH`] there.
+const HAD_ENOUGH: &str = "had-enough";
+
+/// How long a test gives a tool that runs on to find [`ENOUGH`], which such a tool
+/// looks for every hundredth of a second.
+const A_MOMENT: Duration = Duration::from_millis(500);
+
+/// Runs `future` to its end on the thread of the test as [`block_on`] does, and waits
+/// for [`LONG_PATIENCE`] to be woken.
+///
+/// # Panics
+///
+/// Panics when nothing has woken the test once [`LONG_PATIENCE`] is over.
+fn wait_long_for<Output>(future: impl Future<Output = Output>) -> Output {
+    let mut future = pin!(future);
+    let waker = Waker::from(Arc::new(Unpark(thread::current())));
+    let mut context = Context::from_waker(&waker);
+    let deadline = Instant::now() + LONG_PATIENCE;
+    loop {
+        if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
+            return output;
+        }
+        thread::park_timeout(deadline.saturating_duration_since(Instant::now()));
+        assert!(Instant::now() < deadline, "nothing woke the test in time");
+    }
+}
+
+/// Runs `command` in `directory` with [`SHORT_TIME_LIMIT`] to its end, however long
+/// stopping it takes: how it ended, and the lines it handed over.
+fn run_with_a_short_time_limit(command: Command, directory: &Path) -> (Outcome, Vec<OutputLine>) {
+    let tools = ProcessRunner::new();
+    let mut lines = Vec::new();
+    let mut keep = |line: OutputLine| lines.push(line);
+    let invocation = Invocation {
+        command,
+        directory: directory.to_path_buf(),
+        time_limit: SHORT_TIME_LIMIT,
+    };
+    let outcome = wait_long_for(tools.run(invocation, &mut keep));
+    (outcome, lines)
+}
+
+/// Whether no tool that runs on is left in `directory`. One that is left finds
+/// [`ENOUGH`] there within [`A_MOMENT`] and leaves [`HAD_ENOUGH`] as it ends.
+fn nothing_runs_on_in(directory: &Path) -> bool {
+    write(&directory.join(ENOUGH), "");
+    thread::sleep(A_MOMENT);
+    !directory.join(HAD_ENOUGH).exists()
+}
+
+#[test]
+fn the_process_runner_ends_a_command_at_its_time_limit() {
+    let directory = directory();
+    let commands = commands(directory.path());
+    let tools = ProcessRunner::new();
+    block_on(ends_a_command_at_its_time_limit(&tools, &commands));
+}
+
+#[test]
+fn a_tool_that_ends_within_its_time_limit_ends_as_it_does_without_one() {
+    let directory = directory();
+    let (outcome, lines) = run_with_a_short_time_limit(tool(&["passes"]), directory.path());
+    assert_eq!(outcome, Outcome::Passed);
+    assert_eq!(
+        lines.len(),
+        3,
+        "every line should be handed over: {lines:?}"
+    );
+}
+
+#[test]
+fn a_tool_that_runs_past_its_time_limit_is_asked_to_stop() {
+    let directory = directory();
+    let asked = Instant::now() + SHORT_TIME_LIMIT;
+
+    let (outcome, lines) =
+        run_with_a_short_time_limit(tool(&["stops-when-asked"]), directory.path());
+
+    let after = SHORT_TIME_LIMIT;
+    assert_eq!(outcome, Outcome::TimedOut { after });
+    let started = line(OutputStream::StandardOutput, b"started\n");
+    let asked_to_stop = line(OutputStream::StandardOutput, b"asked to stop\n");
+    assert_eq!(lines, [started, asked_to_stop]);
+    assert!(
+        asked.elapsed() < TIME_TO_STOP,
+        "a tool that stops when it is asked ends its command then, and not when it would be killed"
+    );
+}
+
+#[test]
+fn a_tool_that_runs_on_when_it_is_asked_to_stop_is_killed_after_10_seconds() {
+    let directory = directory();
+    let launched = Instant::now();
+
+    let (outcome, lines) =
+        run_with_a_short_time_limit(tool(&["runs-on-when-asked"]), directory.path());
+
+    let after = SHORT_TIME_LIMIT;
+    assert_eq!(outcome, Outcome::TimedOut { after });
+    let started = line(OutputStream::StandardOutput, b"started\n");
+    let asked_to_stop = line(OutputStream::StandardOutput, b"asked to stop\n");
+    assert_eq!(lines, [started, asked_to_stop]);
+    assert!(
+        launched.elapsed() >= SHORT_TIME_LIMIT + TIME_TO_STOP,
+        "a tool gets 10 seconds to stop before it is killed"
+    );
+    assert!(
+        nothing_runs_on_in(directory.path()),
+        "a tool that does not stop when it is asked is killed"
+    );
+}
+
+#[test]
+fn a_process_that_a_tool_started_is_stopped_with_the_tool() {
+    let directory = directory();
+
+    let (outcome, lines) = run_with_a_short_time_limit(tool(&["starts-a-child"]), directory.path());
+
+    let after = SHORT_TIME_LIMIT;
+    assert_eq!(outcome, Outcome::TimedOut { after });
+    assert_eq!(lines, [line(OutputStream::StandardOutput, b"started\n")]);
+    assert!(
+        nothing_runs_on_in(directory.path()),
+        "the tool and the process it started are both stopped"
+    );
+}
+
+#[test]
+fn a_command_whose_tool_left_a_process_holding_its_outputs_ends_at_its_time_limit() {
+    let directory = directory();
+
+    let (outcome, lines) = run_with_a_short_time_limit(tool(&["leaves-a-child"]), directory.path());
+
+    let after = SHORT_TIME_LIMIT;
+    assert_eq!(outcome, Outcome::TimedOut { after });
+    assert_eq!(lines, [line(OutputStream::StandardOutput, b"started\n")]);
+    assert!(
+        nothing_runs_on_in(directory.path()),
+        "the process the tool left behind is stopped"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_command_ends_once_its_tool_is_killed_whatever_still_holds_its_outputs() {
+    let directory = directory();
+
+    let (outcome, lines) =
+        run_with_a_short_time_limit(tool(&["starts-a-child-apart"]), directory.path());
+
+    let after = SHORT_TIME_LIMIT;
+    assert_eq!(outcome, Outcome::TimedOut { after });
+    assert_eq!(lines, [line(OutputStream::StandardOutput, b"started\n")]);
+    write(&directory.path().join(ENOUGH), "");
 }

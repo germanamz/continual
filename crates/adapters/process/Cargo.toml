@@ -11,7 +11,7 @@ publish = false
 [features]
 # Builds `test-tool`, the program the adapter's tests run as a tool. The tests enable it
 # through a dev-dependency on the crate itself, so no other build holds the program.
-test-tool = []
+test-tool = ["dep:ctrlc"]
 
 [[bin]]
 name = "test-tool"
@@ -20,6 +20,21 @@ required-features = ["test-tool"]
 
 [dependencies]
 continual-engine = { path = "../../cores/engine" }
+# Lets `test-tool` hear a request to stop, a signal on Unix and a console event on Windows,
+# which the standard library cannot and `unsafe` code may not.
+ctrlc = { workspace = true, optional = true }
+
+# Signals a tool's process group, which the standard library cannot and `unsafe` code may
+# not.
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+# `process-wrap` starts a tool in a job object and ends that job, and `send_ctrlc` sends
+# `CTRL_BREAK` to the tool's process group: the standard library does neither, and `unsafe`
+# code may not.
+[target.'cfg(windows)'.dependencies]
+process-wrap.workspace = true
+send_ctrlc.workspace = true
 
 [dev-dependencies]
 continual-engine = { path = "../../cores/engine", features = ["testing"] }
