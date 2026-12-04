@@ -14,12 +14,17 @@ pub(crate) enum Event {
     Ended(Outcome),
 }
 
-/// Where the thread of a tool leaves its events for the future of its command, which
+/// Where the threads of a tool leave its events for the future of its command, which
 /// takes them when it is polled.
 ///
-/// The future is not polled on the tool's thread, so the thread wakes it for each
-/// event it leaves. An event is never missed: one left before the future has given
-/// its waker is taken by that same poll, and one left afterwards wakes the future.
+/// The future is not polled on a thread of the tool, so each thread wakes it for
+/// every event it leaves. An event is never missed: one left before the future has
+/// given its waker is taken by that same poll, and one left afterwards wakes the
+/// future.
+///
+/// How the command ended is the last event a mailbox keeps. A thread that still
+/// reads an output then, which a process out of the tool's reach holds open, leaves
+/// its lines for no one, and they are dropped.
 #[derive(Default)]
 pub(crate) struct Mailbox {
     held: Mutex<Held>,
@@ -30,15 +35,21 @@ pub(crate) struct Mailbox {
 struct Held {
     /// The events not taken yet, in the order left.
     events: Vec<Event>,
+    /// Whether how the command ended was left, after which nothing more is kept.
+    has_ended: bool,
     /// What wakes the future, from the last time it was polled.
     waker: Option<Waker>,
 }
 
 impl Mailbox {
-    /// Leaves `event` for the future and wakes it.
+    /// Leaves `event` for the future and wakes it, unless the command has ended.
     pub(crate) fn leave(&self, event: Event) {
         let waker = {
             let mut held = self.held();
+            if held.has_ended {
+                return;
+            }
+            held.has_ended = matches!(event, Event::Ended(_));
             held.events.push(event);
             held.waker.take()
         };
@@ -59,5 +70,40 @@ impl Mailbox {
     /// events as they were, so they are read all the same.
     fn held(&self) -> MutexGuard<'_, Held> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use core::task::Waker;
+
+    use continual_engine::pipeline::{Outcome, OutputLine, OutputStream};
+
+    use super::{Event, Mailbox};
+
+    fn line(bytes: &[u8]) -> Event {
+        let stream = OutputStream::StandardOutput;
+        let bytes = bytes.to_vec();
+        Event::Line(OutputLine { stream, bytes })
+    }
+
+    /// What each event `mailbox` holds says, in the order they were left.
+    fn taken(mailbox: &Mailbox) -> Vec<String> {
+        let events = mailbox.take(Waker::noop());
+        let said = events.iter().map(|event| match event {
+            Event::Line(line) => String::from_utf8_lossy(&line.bytes).into_owned(),
+            Event::Ended(outcome) => format!("{outcome:?}"),
+        });
+        said.collect()
+    }
+
+    #[test]
+    fn what_is_left_after_the_command_has_ended_is_not_kept() {
+        let mailbox = Mailbox::default();
+        mailbox.leave(Event::Ended(Outcome::Killed));
+        mailbox.leave(line(b"late\n"));
+        assert_eq!(taken(&mailbox), ["Killed"]);
+        mailbox.leave(line(b"later\n"));
+        assert_eq!(taken(&mailbox), [""; 0]);
     }
 }

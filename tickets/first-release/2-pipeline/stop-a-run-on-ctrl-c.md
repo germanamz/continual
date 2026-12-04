@@ -33,6 +33,13 @@ notes in [ports and adapters](../../../docs/pipeline.md#ports-and-adapters).
   `interrupted; failed: test; skipped: publish`, both on standard error
   ([output and exit codes](../../../docs/pipeline.md#output-and-exit-codes)). An entry
   that only the request skipped is named on that last line and has no line of its own.
+- Every tool runs in a process group of its own, on Windows too
+  ([ports and adapters](../../../docs/pipeline.md#ports-and-adapters)), so a Ctrl-C at
+  the terminal reaches Continual and none of its tools. Until the composition root turns
+  it into a request to stop, interrupting Continual leaves its tools running.
+- `ctrlc` is in the workspace's dependencies already, with its `termination` feature, for
+  the process adapter's `test-tool`. It hears `SIGINT`, `SIGTERM` and `SIGHUP` on Unix and
+  every console event on Windows.
 
 ## Behaviours to test
 

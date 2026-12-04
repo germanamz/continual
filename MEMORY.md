@@ -45,7 +45,14 @@ a log of what a session did.
   extensions of `PATHEXT` on Windows, a tool's standard input closed, a second thread for
   a tool's second output, a command launched when its future is first polled, the reason
   of a command that was not launched starting with its path, and the adapter's tests
-  running a program of the crate's own. That an outcome holds its reason is the
+  running a program of the crate's own. And for what the task that gave tools their
+  time limits decided there and in [Workspace: decisions](docs/workspace.md#decisions),
+  which the contributor was told as a list when the change was ready: a command that
+  timed out ending a second after its tool is killed, whatever still holds its outputs,
+  a tool not being waited for while one of its outputs is open, the lines left after an
+  outcome being dropped, a tool whose outputs no thread can read being killed and its
+  command not launched, and the four crates that stop a tool, `send_ctrlc` above all,
+  which few use. That an outcome holds its reason is the
   contributor's own choice, and so are three of the terminal's: its own lines on standard
   error, every entry of a run of several pipelines named by its pipeline too, and a
   failed write lost while it goes on writing. Two of the process adapter's are the
