@@ -13,9 +13,9 @@ status: pending
 ## Goal
 
 Give a check step the time limit every tool step has: the engine races the step's checks
-against its `timeout` through its new `Timer` port, which the new `continual-context`
-adapter, the execution context, answers. A check that hangs then fails its step as timed out
-instead of holding up a run.
+against its `timeout` through its new `Timer` port, which the `continual-context` adapter,
+the execution context, answers. A check that hangs then fails its step as timed out instead
+of holding up a run.
 
 ## Design
 
@@ -24,6 +24,12 @@ instead of holding up a run.
 [decisions](../../../docs/pipeline.md#decisions), and the `context` note in
 [Built-in checks: ports and adapters](../../../docs/built-in-checks.md#ports-and-adapters). The
 crate is in [Workspace: planned crates](../../../docs/workspace.md#planned-crates).
+
+## Carried over
+
+- The `continual-context` adapter arrives with
+  [Create the execution context](../2-pipeline/create-the-execution-context.md), where it
+  answers the engine's `Execution`. This task adds `Timer` to it and creates no crate.
 
 ## Behaviours to test
 
@@ -38,5 +44,5 @@ crate is in [Workspace: planned crates](../../../docs/workspace.md#planned-crate
 
 - The rule is tested in the engine core with the `Timer` and `CheckRunner` fakes, with no
   real waiting.
-- `arch.toml` classifies the new crate, which depends on the engine core and on no other
-  workspace crate, with any new dependency added per G8.
+- The adapter still depends on the engine core and on no other workspace crate, with any
+  new dependency added per G8.

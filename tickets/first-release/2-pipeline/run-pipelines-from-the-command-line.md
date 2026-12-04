@@ -15,8 +15,8 @@ status: pending
 ## Goal
 
 Make `continual run <pipeline>... [--jobs <n>] [--unpinned]` work end to end on a
-single-package repository, with the composition root wiring the config, process and terminal
-adapters into the engine core.
+single-package repository, with the composition root wiring the config, process, terminal and
+context adapters into the engine core.
 
 ## Design
 
@@ -44,6 +44,20 @@ adapters into the engine core.
   shows the run to the report the driver was built with. The use case's tests build the
   driver and call `drive` in one helper, `Stage::drive_with_jobs` in
   `crates/cores/engine/tests/drive.rs`, and editing it is a guarded change (G5).
+- What an execution is given reaches the engine through `Execution`, which the
+  `continual-context` adapter answers
+  ([Pipeline: decisions](../../../docs/pipeline.md#decisions)).
+  [Create the execution context](create-the-execution-context.md) gives the port the
+  number of CPUs and builds the driver with the port in place of that number, and
+  [Check the pinned version](check-the-pinned-version.md) gives it the binary's version
+  and whether the execution is unpinned. The job limit `--jobs` asks for is one more
+  operation, and adding it is this task's, with building the adapter from the parsed
+  command line before the engine's use cases
+  ([composition root](../../../docs/pipeline.md#composition-root)).
+- Whether the line that says a run is unpinned is the command line's own or comes from
+  the use case that loads a workspace is open in
+  [Pipeline: open questions](../../../docs/pipeline.md#open-questions), unless
+  [Check the pinned version](check-the-pinned-version.md) has settled it.
 - The workspace comes from `WorkspaceLoader`
   (`crates/cores/engine/src/workspace/load.rs`), which is built with the configuration
   adapter and asked with the directory Continual was started in. The workspace keeps the

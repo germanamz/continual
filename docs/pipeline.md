@@ -29,6 +29,9 @@ Step, required entry, pipeline, event, package, check and tool mean what the
   a value from the run before it starts the tool.
 - **Run**: one invocation of Continual: the pipelines asked for, the pipelines they depend on,
   and the outcome of each entry.
+- **Execution**: the `continual` process a run happens in, and what that process is given
+  from outside the repository: the binary that runs, the machine it runs on and the command
+  line it was started with.
 
 ## Behaviour
 
@@ -566,6 +569,17 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   wrong. Either way the run cannot start. The second prints as one line for each problem,
   in the order below.
 
+  > Planned: [Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md)
+
+  The use case is built with `Execution` too, and it checks the version the configuration
+  pins before it builds the workspace. It asks the execution for the version of the binary
+  that runs and whether the execution is unpinned. A pinned version other than the
+  binary's stops the load with that one reason, which holds both versions, whatever else
+  is wrong with the configuration. An unpinned execution loads with any version. How the
+  pinned version reaches the use case, what a configuration that pins none loads as, what
+  a pin that is no version is, and how an unpinned load says so are
+  [open questions](#open-questions).
+
   Building reports every problem at once instead of stopping at the first (E9): `jobs` and
   the configuration's `timeout` first, then the steps in the order of their names, then
   the pipelines in the order of theirs, each with its name, its `depends_on` and its entries
@@ -653,9 +667,9 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   killed and so counts as failed.
 - **`events`**: maps an event to its pipelines, routes the event's files to the packages that
   contain them, filters them with each step's `files`, and expands placeholders. It measures
-  each expanded command against the platform's command-line limit, a value the composition
-  root passes in: a command that does not fit makes its step could-not-run, or is split into
-  batches when the step sets `batch`.
+  each expanded command against the platform's command-line limit, which it asks
+  `Execution` for: a command that does not fit makes its step could-not-run, or is split
+  into batches when the step sets `batch`.
 
 The use case that drives a run is `RunDriver`, in the `pipeline` module. The composition
 root builds it with `ToolRunner`, with `Report` and with the job limit of a workspace that
@@ -673,6 +687,17 @@ line to `Report` as it arrives, with the entry that wrote it and its stream, rec
 outcome when its future ends and starts what that makes ready, until nothing is running or
 ready. Each path from a pipeline's starting entry to its last one therefore advances on
 its own. Entries whose futures end together are recorded in the order they started.
+
+> Planned: [Create the execution context](../tickets/first-release/2-pipeline/create-the-execution-context.md)
+
+The number of CPUs is the execution's to give, so the composition root builds the use case
+with `Execution` in place of that number, and the use case asks the execution for the job
+limit of a workspace that sets no `jobs`.
+
+> Planned: [Run pipelines from the command line](../tickets/first-release/2-pipeline/run-pipelines-from-the-command-line.md)
+
+The job limit that `--jobs` asks for is the execution's too. The use case asks `Execution`
+for it, and it comes before the workspace's `jobs`.
 
 The request to stop is a future of the caller's, which ends once Continual is interrupted
 or told to stop, and never otherwise. The use case waits on it beside the entries' futures,
@@ -739,6 +764,7 @@ bridge:
 | `ConfigSource` | The root and package configurations, starting from a directory, as configuration input with each item's location, a check entry's settings among them as located values left for its check to read; and the same input from one configuration's text, for the guard's base revision ([Built-in checks](built-in-checks.md#guard)) | `crates/adapters/toml-config` |
 | `ToolRunner` | Run a command in a directory with a time limit, or a batched step's commands one after another under one limit, as a future that hands over each line a command writes as the line ends (with its stream) and ends with the outcome and its reason (its exit code, killed, timed out after its limit, or why it could not be launched), while other commands keep running; stop every running command on request | `crates/adapters/process` |
 | `CheckRunner` | Read a check entry's settings, which are accepted or rejected with their lines; run a step's check entries in a package, leaving out the directories of the packages inside it, over the event's files when it carries any and with the run's inputs, as a future that ends with the step's finding lines and its outcome | `crates/adapters/engine-registry`, a bridge to the check registry ([Built-in checks](built-in-checks.md#bridges)) |
+| `Execution` | What the execution is given from outside the repository, each value as a use case asks for it: the number of CPUs, the version of the binary that runs, whether the execution is unpinned, the job limit the command line asks for, and the platform's command-line limit | `crates/adapters/context`, the execution context ([Built-in checks](built-in-checks.md#ports-and-adapters)) |
 | `Timer` | A future that ends once a duration has passed, which the engine races a check step against | `crates/adapters/context`, the execution context ([Built-in checks](built-in-checks.md#ports-and-adapters)) |
 | `ChangeHistory` | The staged files and the files with uncommitted changes, for events; and each `continual.toml` at the merge base with a revision, with its text, for the configuration at the base revision | `crates/adapters/git` ([Built-in checks](built-in-checks.md#ports-and-adapters)) |
 | `Report` | Take the entries of the run it is to show, pass a step's output line through, show why a step failed, show the verdict | `crates/adapters/terminal` |
@@ -785,6 +811,22 @@ bridge:
   supplies. It holds a report to those rules and to naming the step of a failed entry and
   of each failed and each skipped entry of the verdict, and to no wording, which is the
   adapter's.
+- `Execution` stands for the execution Continual is in.
+
+  > Planned: [Create the execution context](../tickets/first-release/2-pipeline/create-the-execution-context.md)
+
+  It is declared in a module of the engine's own, `execution`, beside the feature
+  modules, since use cases of each of them ask it, with its contract suite and its fake in
+  the engine's `testing` module. It holds one operation for each value that a use case
+  asks for, and an operation arrives with the task that first asks: the number of CPUs
+  first, for `RunDriver`. A value the engine needs later is therefore one more operation,
+  and no call that builds a use case changes for it. An execution only answers. It
+  answers at once and not as a future, the same for as long as the execution lasts, and no
+  operation fails: nothing it is asked for changes while Continual runs. It says nothing
+  of the repository, which `ConfigSource` reads, and nothing of what one use case is
+  asked with, such as the directory a workspace is loaded from. The suite takes the
+  values an execution was built with from whoever runs it, for the fake and for an
+  adapter alike, and holds an execution to answering with them each time it is asked.
 - `toml-config` walks up from the directory it is given to the nearest `continual.toml`, and on
   to the root when that one is a package configuration. It owns the serde DTOs (M1, M4),
   rejects unknown keys and wrong types with their line numbers (V1), and splits `run` into
@@ -883,7 +925,11 @@ bridge:
 command-line limit and the binary's version and builds the adapters and the cores, each after
 what it calls (B5): the technology adapters, the engine's reader of the base revision's
 entries, each check core with its bridge, the check registry, and last the engine's use
-cases, which get their adapters and those values (X1, X4). The two adapters of the
+cases, which get their adapters. The execution context is the first adapter it builds, once
+the command line is parsed. That adapter holds the CPU count, the limit, the version and
+what the command line says of the execution, `--unpinned` and `--jobs`, and the use cases
+read each of them through `Execution` (X1, X4). The current directory is not among them: it
+is what a use case is asked with. The two adapters of the
 `engine-registry` bridge sit between the engine and the registry, one for each direction. It
 also builds the runtime that executes a run's futures. `cli.rs` parses `continual run`,
 `continual event` and `continual install git`, calls one engine operation each, waits for it
@@ -952,6 +998,21 @@ on that runtime, and maps the verdict to the exit code (A2).
 - **The release is pinned in `continual.toml`.** The same file that declares the pipelines says
   which Continual runs them, so a local run and CI cannot drift apart. Rejected: pinning only in
   CI.
+- **What an execution is given reaches the engine through a port, which the execution
+  context answers.** The binary's version, the number of CPUs, the platform's command-line
+  limit and what the command line says of the execution, such as `--unpinned` and
+  `--jobs`, are the same for every use case of one execution. The composition root packs
+  them into the execution context once, and the engine asks for each through `Execution`.
+  A value the engine needs later is then one more operation of the port: no call that
+  builds a use case changes for it, and neither does a test that builds one. What one use
+  case is asked with stays an argument of its operation: the directory a workspace is
+  loaded from, the pipelines asked for and the request to stop. Rejected: a plain argument
+  for each value, which changes every call that builds the use case whenever a value is
+  added, and every test that makes such a call; a record of the engine's that every use
+  case takes, which stops every test that builds the record field by field from compiling
+  when a field is added, as the configuration input does; and a record in a library crate
+  that every core receives, where a new field is not a backwards compatible change (H8)
+  ([Workspace](workspace.md#decisions)).
 - **The scheduler is a state machine in the engine, and every entry runs as a future.** `Run`
   decides what may start and what a failure skips, with no threads and no clock, and its
   rules are tested with fakes. The use case waits on one future for each running entry, a
@@ -1241,9 +1302,40 @@ on that runtime, and maps the verdict to the exit code (A2).
   to it: a binary of another version reports only the mismatch, so the version must reach
   the engine from a file whose other keys the adapter rejects. One answer could hold both,
   the version as far as it was read beside what was rejected, or the source could be
-  asked for the version first, in an operation of its own
+  asked for the version first, in an operation of its own. The contributor settles how
+  the version reaches the engine before the version check is built
   ([Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md),
   [Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md)).
+- What a configuration that pins no version loads as. Take a `continual.toml` that holds
+  `[steps]` and `[pipelines]` and no `[continual] version`. The problems an invalid
+  configuration is reported with name no missing version
+  ([`continual.toml`](#continualtoml)), and by them it loads with any binary. No check
+  passes vacuously ([VISION](../VISION.md#checks)), and by that it does not load. Until
+  this is settled the pin is optional in the engine, and such a configuration loads with
+  any binary
+  ([Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md),
+  [Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)).
+- What a pin that is no version is. Take `version = "latest"`, or `version = "^0.3"`.
+  Compared as text with the binary's version, such a pin matches no binary, and the
+  mismatch gives `cargo install continual --locked --version latest`, a command that
+  installs nothing. Nothing says whether a pin must be one whole version, or who rejects
+  one that is not, the configuration adapter or the engine
+  ([Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md),
+  [Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)).
+- How an unpinned load says so. `--unpinned` skips the version check and says so on the
+  first line Continual prints ([`continual.toml`](#continualtoml)). The use case that
+  loads a workspace answers with the workspace or with why there is none, and neither
+  says that the pinned version was not checked. The command line knows the flag too, so
+  the line could be its own, with nothing from the use case
+  ([Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md),
+  [Run pipelines from the command line](../tickets/first-release/2-pipeline/run-pipelines-from-the-command-line.md)).
+- Whether the run's inputs reach the engine through `Execution`. The base revision, the
+  commit range, the pull request's title and body, and `--ci` with its labels are what
+  the command line says of an execution, as `--unpinned` is. They are a record of the
+  engine's that every check step carries to `CheckRunner`
+  ([the engine core](#the-engine-core)), and nothing says how that record reaches the use
+  case that drives a run
+  ([Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md)).
 - Which task gives the engine a step's `install`. The step definitions hold `run`, `checks`
   and `timeout`, and no ticket of the
   [pipeline story](../tickets/first-release/2-pipeline/story.md) lists `install` among the
