@@ -75,8 +75,8 @@ adapters into the engine core.
   which takes nothing: it reads `PATH`, and `PATHEXT` on Windows, from Continual's
   environment as it launches each command. It wakes the future of a command from the
   command's own threads, so the runtime must wait to be woken and not poll in a loop. It
-  stops a tool at its time limit, and stops nothing on request before
-  [Stop every running tool](stop-every-running-tool.md).
+  stops a tool at its time limit, and every running tool once it is asked to
+  ([ports and adapters](../../../docs/pipeline.md#ports-and-adapters)).
 - Every tool runs in a process group of its own, so a Ctrl-C at the terminal reaches
   Continual and none of its tools. Before [Stop a run on Ctrl-C](stop-a-run-on-ctrl-c.md),
   interrupting `continual run` ends Continual and leaves its tools running.

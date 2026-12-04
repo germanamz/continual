@@ -1,24 +1,27 @@
 //! Continual's process adapter: it launches the commands of tool steps as programs
 //! outside Continual, as the engine's [`ToolRunner`] port asks.
 //!
-//! The adapter only launches, reads, waits and stops a tool at its time limit: which
-//! commands run, in which order, for how long and what a failure skips are the
-//! engine's to say.
+//! The adapter only launches, reads, waits and stops a tool, at its time limit or on
+//! request: which commands run, in which order, for how long, when they are all to
+//! stop and what a failure skips are the engine's to say.
 
 mod deadline;
 mod launch;
 mod lookup;
 mod mailbox;
 mod outputs;
+mod request;
 mod tool;
 mod watch;
 
 use core::future::poll_fn;
 use core::task::Poll;
+use std::sync::Arc;
 
 use continual_engine::pipeline::{Invocation, OutputLine, RunningTool, ToolRunner};
 
 use mailbox::Event;
+use request::StopRequest;
 
 /// Runs each command as a program of its own, on threads of its own, so commands run
 /// side by side.
@@ -48,15 +51,23 @@ use mailbox::Event;
 /// left 10 seconds later is killed. Every line written until then is handed over
 /// first.
 ///
-/// The runner stops nothing on request yet.
+/// Once the runner is asked to stop every command, each tool that still runs is
+/// stopped the same way, with 2 seconds where a time limit leaves 10, and its command
+/// ends as killed, whatever the tool exits with. A tool that is being stopped at its
+/// time limit by then has 2 seconds left at most, and its command ends as timed out
+/// all the same. The request stays made: the tool of a command that is first polled
+/// afterwards is launched and stopped like the others.
 #[derive(Debug, Default)]
-pub struct ProcessRunner;
+pub struct ProcessRunner {
+    /// The request to stop every command, which the thread of each command hears.
+    request: Arc<StopRequest>,
+}
 
 impl ProcessRunner {
     /// A runner that has launched nothing yet.
     #[must_use]
     pub fn new() -> Self {
-        Self
+        Self::default()
     }
 }
 
@@ -67,7 +78,7 @@ impl ToolRunner for ProcessRunner {
         lines: &'run mut dyn FnMut(OutputLine),
     ) -> RunningTool<'run> {
         Box::pin(async move {
-            let events = match tool::start(invocation) {
+            let events = match tool::start(invocation, &self.request) {
                 Ok(events) => events,
                 Err(outcome) => return outcome,
             };
@@ -84,5 +95,7 @@ impl ToolRunner for ProcessRunner {
         })
     }
 
-    fn stop_all(&self) {}
+    fn stop_all(&self) {
+        self.request.make();
+    }
 }

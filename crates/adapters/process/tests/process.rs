@@ -1,6 +1,6 @@
-//! Behaviour of the process adapter: the parts of the contract of
-//! [`ToolRunner`](continual_engine::pipeline::ToolRunner) it passes so far, and how it
-//! launches real programs.
+//! Behaviour of the process adapter: the contract of
+//! [`ToolRunner`](continual_engine::pipeline::ToolRunner), each part in a test of its
+//! own, and how it launches and stops real programs.
 
 use core::cell::RefCell;
 use core::future::{Future, poll_fn};
@@ -22,6 +22,7 @@ use continual_engine::testing::{
     ContractCommands, FAILING_EXIT_CODE, SHORT_TIME_LIMIT, ends_a_command_at_its_time_limit,
     fails_a_command_that_exits_with_another_code, finds_no_program_that_does_not_exist,
     hands_over_what_a_command_writes, launches_no_command_that_cannot_be_launched,
+    stops_every_running_command,
 };
 use continual_engine::workspace::Command;
 use continual_process::ProcessRunner;
@@ -570,5 +571,218 @@ fn a_command_ends_once_its_tool_is_killed_whatever_still_holds_its_outputs() {
     let after = SHORT_TIME_LIMIT;
     assert_eq!(outcome, Outcome::TimedOut { after });
     assert_eq!(lines, [line(OutputStream::StandardOutput, b"started\n")]);
+    write(&directory.path().join(ENOUGH), "");
+}
+
+#[test]
+fn the_process_runner_stops_every_running_command() {
+    let directory = directory();
+    let commands = commands(directory.path());
+    let tools = ProcessRunner::new();
+    block_on(stops_every_running_command(&tools, &commands));
+}
+
+/// A command that ended after every command was asked to stop.
+struct Stopped {
+    outcome: Outcome,
+    /// The lines the command handed over, before the request and after it.
+    lines: Vec<OutputLine>,
+    /// How long the command took to end once every command was asked to stop.
+    took: Duration,
+}
+
+/// Runs `invocation` until its command has handed over `written` lines and `later`
+/// has passed since, asks the runner to stop every command, and waits for the
+/// command to end, however long stopping it takes.
+///
+/// # Panics
+///
+/// Panics when the command ends before any is asked to stop.
+fn stop_on_request(invocation: Invocation, written: usize, later: Duration) -> Stopped {
+    let tools = ProcessRunner::new();
+    let lines = RefCell::new(Vec::new());
+    let mut keep = |line: OutputLine| lines.borrow_mut().push(line);
+    let mut running = tools.run(invocation, &mut keep);
+    block_on(poll_fn(|context| {
+        assert!(
+            running.as_mut().poll(context).is_pending(),
+            "the command ended before any was asked to stop"
+        );
+        if lines.borrow().len() < written {
+            Poll::Pending
+        } else {
+            Poll::Ready(())
+        }
+    }));
+    thread::sleep(later);
+    let asked = Instant::now();
+    tools.stop_all();
+    let outcome = wait_long_for(running);
+    let took = asked.elapsed();
+    let lines = lines.into_inner();
+    Stopped {
+        outcome,
+        lines,
+        took,
+    }
+}
+
+/// How long a tool that a request stops gets before what is left of it is killed.
+const TIME_TO_STOP_ON_REQUEST: Duration = Duration::from_secs(2);
+
+#[test]
+fn a_tool_that_runs_when_all_are_asked_to_stop_is_asked_to_stop() {
+    let directory = directory();
+    let stops = invocation(tool(&["stops-when-asked"]), directory.path());
+
+    let stopped = stop_on_request(stops, 1, Duration::ZERO);
+
+    assert_eq!(stopped.outcome, Outcome::Killed);
+    let started = line(OutputStream::StandardOutput, b"started\n");
+    let asked_to_stop = line(OutputStream::StandardOutput, b"asked to stop\n");
+    assert_eq!(stopped.lines, [started, asked_to_stop]);
+    assert!(
+        stopped.took < TIME_TO_STOP_ON_REQUEST,
+        "a tool that stops when it is asked ends its command then, and not when it would be killed"
+    );
+}
+
+#[test]
+fn a_tool_that_runs_on_when_all_are_asked_to_stop_is_killed_after_2_seconds() {
+    let directory = directory();
+    let runs_on = invocation(tool(&["runs-on-when-asked"]), directory.path());
+
+    let stopped = stop_on_request(runs_on, 1, Duration::ZERO);
+
+    assert_eq!(stopped.outcome, Outcome::Killed);
+    let started = line(OutputStream::StandardOutput, b"started\n");
+    let asked_to_stop = line(OutputStream::StandardOutput, b"asked to stop\n");
+    assert_eq!(stopped.lines, [started, asked_to_stop]);
+    assert!(
+        stopped.took >= TIME_TO_STOP_ON_REQUEST,
+        "a tool gets 2 seconds to stop before it is killed"
+    );
+    assert!(
+        stopped.took < TIME_TO_STOP,
+        "a request to stop does not leave a tool the 10 seconds of a time limit"
+    );
+    assert!(
+        nothing_runs_on_in(directory.path()),
+        "a tool that does not stop when it is asked is killed"
+    );
+}
+
+#[test]
+fn a_process_that_a_tool_started_is_stopped_with_the_tool_when_all_are_asked_to_stop() {
+    let directory = directory();
+    let starts_a_child = invocation(tool(&["starts-a-child"]), directory.path());
+
+    let stopped = stop_on_request(starts_a_child, 1, Duration::ZERO);
+
+    assert_eq!(stopped.outcome, Outcome::Killed);
+    let started = line(OutputStream::StandardOutput, b"started\n");
+    assert_eq!(stopped.lines, [started]);
+    assert!(
+        nothing_runs_on_in(directory.path()),
+        "the tool and the process it started are both stopped"
+    );
+}
+
+#[test]
+fn a_tool_that_is_being_stopped_at_its_time_limit_gets_2_seconds_once_all_are_asked_to_stop() {
+    let directory = directory();
+    let runs_on = Invocation {
+        time_limit: SHORT_TIME_LIMIT,
+        ..invocation(tool(&["runs-on-when-asked"]), directory.path())
+    };
+
+    let stopped = stop_on_request(runs_on, 2, Duration::ZERO);
+
+    let after = SHORT_TIME_LIMIT;
+    assert_eq!(stopped.outcome, Outcome::TimedOut { after });
+    let started = line(OutputStream::StandardOutput, b"started\n");
+    let asked_to_stop = line(OutputStream::StandardOutput, b"asked to stop\n");
+    assert_eq!(stopped.lines, [started, asked_to_stop]);
+    assert!(
+        stopped.took >= TIME_TO_STOP_ON_REQUEST,
+        "a tool gets 2 seconds from the request before it is killed"
+    );
+    assert!(
+        stopped.took + SHORT_TIME_LIMIT < TIME_TO_STOP,
+        "a request to stop does not leave a tool what is left of its 10 seconds"
+    );
+    assert!(
+        nothing_runs_on_in(directory.path()),
+        "a tool that does not stop when it is asked is killed"
+    );
+}
+
+/// Long enough after a tool was asked to stop at its time limit that less than
+/// [`TIME_TO_STOP_ON_REQUEST`] is left of its [`TIME_TO_STOP`].
+const LATE: Duration = Duration::from_secs(9);
+
+#[test]
+fn a_request_to_stop_leaves_a_tool_no_longer_than_its_time_limit_does() {
+    let directory = directory();
+    let runs_on = Invocation {
+        time_limit: SHORT_TIME_LIMIT,
+        ..invocation(tool(&["runs-on-when-asked"]), directory.path())
+    };
+
+    let stopped = stop_on_request(runs_on, 2, LATE);
+
+    let after = SHORT_TIME_LIMIT;
+    assert_eq!(stopped.outcome, Outcome::TimedOut { after });
+    assert!(
+        stopped.took < TIME_TO_STOP_ON_REQUEST,
+        "a tool is killed 10 seconds after its time limit, whatever a request would leave it"
+    );
+}
+
+#[test]
+fn a_command_that_is_first_polled_once_all_were_asked_to_stop_is_stopped_too() {
+    let directory = directory();
+    let tools = ProcessRunner::new();
+    let mut ignore = |_line: OutputLine| {};
+    let runs_on = invocation(tool(&["runs-on"]), directory.path());
+    let late = tools.run(runs_on, &mut ignore);
+
+    tools.stop_all();
+
+    assert_eq!(block_on(late), Outcome::Killed);
+    assert!(
+        nothing_runs_on_in(directory.path()),
+        "a tool that is launched after the request is stopped like the others"
+    );
+}
+
+/// How long a tool that was killed gets to be gone, and its outputs to end, before
+/// its command ends whatever is left.
+#[cfg(unix)]
+const TIME_TO_BE_GONE: Duration = Duration::from_secs(1);
+
+/// Long enough after a command with [`SHORT_TIME_LIMIT`] was launched that its tool
+/// was killed, and so short that [`TIME_TO_BE_GONE`] is not over.
+#[cfg(unix)]
+const JUST_AFTER_THE_KILL: Duration = Duration::from_millis(11_500);
+
+#[cfg(unix)]
+#[test]
+fn a_request_to_stop_takes_nothing_of_the_second_the_outputs_get_after_a_kill() {
+    let directory = directory();
+    let starts_a_child_apart = Invocation {
+        time_limit: SHORT_TIME_LIMIT,
+        ..invocation(tool(&["starts-a-child-apart"]), directory.path())
+    };
+    let launched = Instant::now();
+
+    let stopped = stop_on_request(starts_a_child_apart, 1, JUST_AFTER_THE_KILL);
+
+    let after = SHORT_TIME_LIMIT;
+    assert_eq!(stopped.outcome, Outcome::TimedOut { after });
+    assert!(
+        launched.elapsed() >= SHORT_TIME_LIMIT + TIME_TO_STOP + TIME_TO_BE_GONE,
+        "the outputs get their second after the kill, whatever is asked meanwhile"
+    );
     write(&directory.path().join(ENOUGH), "");
 }

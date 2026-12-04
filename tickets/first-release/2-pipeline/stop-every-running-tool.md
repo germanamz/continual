@@ -5,7 +5,7 @@ blocks: tickets/first-release/2-pipeline/stop-a-run-on-ctrl-c
 parent: tickets/first-release/2-pipeline/story
 points: 2
 priority: high
-status: pending
+status: completed
 ---
 
 # Stop every running tool
