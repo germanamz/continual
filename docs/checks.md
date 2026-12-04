@@ -92,14 +92,27 @@ This document describes how the checks work and why they are built this way.
   `--base` (default `origin/main`). It reports existing tests changed: a `#[test]` function
   deleted, renamed, given `#[ignore]` or `#[should_panic]`, or changed in any token
   (reformatting is not a change), and a deleted file that held tests. In `tests/` files and
-  `#[cfg(test)]` modules it also reports changed helpers and file or module attributes. It
-  reports changes to gate files (the list is in `xtask/src/guard/protected.rs`): the check
-  configuration, `.cargo/`, `.github/`, `xtask/`, `.claude/settings.json`, `.claude/hooks/`,
-  `.claude/rules/`, `.claude/skills/`, the rule texts `CONVENTIONS.md`, `AGENTS.md` and
-  `CLAUDE.md`, and every file of a [library crate](#library-crates), under
-  `crates/libraries/`. It also reports a change to `[workspace.lints]`, a crate `[lints]`
-  table that becomes anything but `workspace = true`, and every new `#[expect]` attribute.
-  Adding a test is never reported. A source file it cannot parse is reported, not skipped.
+  `#[cfg(test)]` modules it also reports changed helpers and file or module attributes. A
+  helper is an item it can tell by a name: a function, a constant, a static, a type, a
+  trait or a macro that is defined there. It reports changes to gate files (the list is in
+  `xtask/src/guard/protected.rs`): the check configuration, `.cargo/`, `.github/`,
+  `xtask/`, `.claude/settings.json`, `.claude/hooks/`, `.claude/rules/`,
+  `.claude/skills/`, the rule texts `CONVENTIONS.md`, `AGENTS.md` and `CLAUDE.md`, and
+  every file of a [library crate](#library-crates), under `crates/libraries/`. It also
+  reports a change to `[workspace.lints]`, a crate `[lints]` table that becomes anything
+  but `workspace = true`, and every new `#[expect]` attribute. Adding a test is never
+  reported. A source file it cannot parse is reported, not skipped.
+
+  > Planned: [Guard the impl blocks of test code](../tickets/guard-the-impl-blocks-of-test-code.md)
+
+  In those files and modules the guard also reports what an `impl` block holds: a method,
+  an associated constant or an associated type that is changed, deleted or renamed. Take a
+  test helper `Stage` whose method `drive_with_jobs` builds the request that every test of
+  a use case drives. A change to that method changes what each of those tests does, and it
+  is a change to no item with a name of its own. A block has none, so each of its items is
+  told by the block's type, by the trait when the block implements one, and by the item's
+  own name, as `fn Stage::drive_with_jobs` and `fn <Answering as ConfigSource>::read`. A
+  new item in a block and a new block are additions, and never reported.
 - **`coverage`** runs `cargo llvm-cov nextest`, writes `target/coverage-summary.json` and
   requires workspace lines and functions at 90% or more and the lines of each core and of
   each [library crate](#library-crates) at 95% or more. The cores and the library crates are
@@ -249,6 +262,12 @@ Continual is built.
 - **The guard warns locally and blocks in CI.** A contributor approves a guarded change with
   the `guard-approved` label, which agents never add (D15). An approved change never leaves an
   agent stuck locally.
+- **The items of an `impl` block are told one by one.** A finding then names the method
+  that changed, and a method added to a block stays an addition, which is never reported.
+  Rejected: telling a block whole, by its type, which names `impl Stage` for a change to
+  any of its methods and takes a new method for a change to existing test code; and
+  leaving blocks out because they have no name, which lets the helpers that most tests
+  run through change without a finding.
 - **Rule texts are gates.** A convention loosened in prose is still a loosened gate, so
   `CONVENTIONS.md`, `AGENTS.md`, `CLAUDE.md` and everything under `.claude/` that steers agents
   are protected like the check configuration.
@@ -305,3 +324,13 @@ Continual is built.
 - **The `xtask` pipeline stays linear until it retires.** Choosing which failures stop a run is
   the `required` setting of Continual's [pipeline](pipeline.md#pipelines), so `xtask` does not
   grow its own version first.
+
+## Open questions
+
+- Whether the guard reports a changed macro invocation in test code. An invocation that
+  stands as an item of its own, such as `cases! { … }` at the top of a test file, can hold
+  tests or what they run on. It has no name to be told by, so the guard keeps nothing of
+  it, and a change to it is no finding. Telling it by its macro's name fails once a file
+  invokes one macro twice, and telling it by its place takes an invocation added above it
+  for a change
+  ([Guard the impl blocks of test code](../tickets/guard-the-impl-blocks-of-test-code.md)).
