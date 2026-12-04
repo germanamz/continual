@@ -2,6 +2,7 @@
 //! workspace is built.
 
 use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use continual_engine::workspace::ProblemKind::{
@@ -71,6 +72,7 @@ fn check_step(at: usize) -> StepInput {
 fn config<const COUNT: usize>(steps: [(&str, StepInput); COUNT]) -> ConfigInput {
     let named = |(name, step): (&str, StepInput)| (name.to_owned(), step);
     ConfigInput {
+        directory: PathBuf::from("/repository"),
         jobs: None,
         timeout: None,
         steps: steps.into_iter().map(named).collect(),
@@ -261,6 +263,15 @@ fn a_job_limit_below_1_is_rejected() {
 #[test]
 fn a_workspace_without_a_job_limit_leaves_it_to_its_caller() {
     assert_eq!(built(config([])).job_limit(), None);
+}
+
+#[test]
+fn a_workspace_keeps_the_directory_its_configuration_is_in() {
+    let workspace = built(ConfigInput {
+        directory: PathBuf::from("/work/app"),
+        ..config([("fmt", tool_step(4))])
+    });
+    assert_eq!(workspace.directory(), Path::new("/work/app"));
 }
 
 #[test]

@@ -58,10 +58,15 @@ a log of what a session did.
   thread of each command, which stops its own tool, a tool that its time limit was
   stopping ending as timed out and having 2 seconds left at most, the second after a
   kill that no request shortens, and the request staying made, so that a tool launched
-  afterwards is stopped too. That an outcome holds its reason is the
-  contributor's own choice, and so are three of the terminal's: its own lines on standard
-  error, every entry of a run of several pipelines named by its pipeline too, and a
-  failed write lost while it goes on writing. Two of the process adapter's are the
+  afterwards is stopped too. And for what the task that declared `ConfigSource` decided
+  there, which the contributor was told as a list when the change was ready: the port
+  answering at once and not as a future, a contract suite that takes what the
+  configuration is read as from whoever runs it, and an invalid configuration printing as
+  one line for each problem. That the configuration input holds the directory its
+  configuration is in is the contributor's own choice. That an outcome holds its reason
+  is the contributor's own choice too, and so are three of the terminal's: its own lines
+  on standard error, every entry of a run of several pipelines named by its pipeline
+  too, and a failed write lost while it goes on writing. Two of the process adapter's are the
   contributor's own as well: the first file of a program's name on the `PATH` is the
   program, whether it may be executed or not, and a command whose tool left a process
   holding its outputs ends at its time limit. A task that finds one of the others wrong
@@ -73,7 +78,10 @@ a log of what a session did.
   `PipelineInput`, `EntryInput`) stops every test that builds the record field by field
   from compiling, and editing those tests is a guarded change (G5): ask the contributor
   before the edit. For `ConfigInput.pipelines` they chose one added line at each site over
-  a `Default` for the record. A new field on a variant of `Outcome` does the same to the
+  a `Default` for the record, and for `ConfigInput.directory` one added line at each site
+  again. Six sites build a `ConfigInput` field by field: the helpers of the engine's
+  `workspace`, `pipelines`, `run`, `vocabulary` and `drive` tests and of the terminal
+  adapter's tests. A new field on a variant of `Outcome` does the same to the
   tests that write the variant, and to the expected values that print it: for the reasons
   of the failed outcomes they chose to edit each site and each expected value.
 

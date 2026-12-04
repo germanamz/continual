@@ -17,6 +17,7 @@ fn a_problem_is_located_with_the_shared_location_its_item_came_with() {
         location: location.clone(),
     };
     let input = ConfigInput {
+        directory: std::path::PathBuf::from("/repository"),
         jobs: Some(jobs),
         timeout: None,
         steps: BTreeMap::new(),

@@ -40,10 +40,19 @@ adapters into the engine core.
   with `ToolRunner`, with `Report` and with the job limit of a workspace that sets no
   `jobs`, the number of CPUs, and a workspace's `jobs` comes before that. `--jobs` has no
   way in yet, and giving it one is this task's. `drive` takes the workspace, the pipelines
-  asked for, the directory the steps run in and the request to stop, and shows the run to
-  the report the driver was built with. The use case's tests build the driver and call
-  `drive` in one helper, `Stage::drive_with_jobs` in `crates/cores/engine/tests/drive.rs`,
-  and editing it is a guarded change (G5).
+  asked for and the request to stop, runs each step in the workspace's directory, and
+  shows the run to the report the driver was built with. The use case's tests build the
+  driver and call `drive` in one helper, `Stage::drive_with_jobs` in
+  `crates/cores/engine/tests/drive.rs`, and editing it is a guarded change (G5).
+- The workspace comes from `WorkspaceLoader`
+  (`crates/cores/engine/src/workspace/load.rs`), which is built with the configuration
+  adapter and asked with the directory Continual was started in. The workspace keeps the
+  directory its configuration is in, and a run launches each step there, wherever below
+  it Continual was started. A workspace that is not loaded is a `LoadError`: `Source`,
+  which holds the source's error, as when no `continual.toml` is found, and
+  `InvalidConfiguration`, which holds every problem. Either is a run that could not
+  start, and the error prints as the lines to show: the source's one line, or one line
+  for each problem, as `continual.toml:31: message`.
 - `drive` answers a run it does not drive with `DriveError`: `Plan`, which holds the
   `PlanError`, and `CheckSteps`, for a run that holds a check step, which nothing runs
   before [Run check steps](../3-built-in-checks/run-check-steps.md). Either is a run that

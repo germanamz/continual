@@ -24,6 +24,30 @@ or value at its line.
 
 ## Carried over
 
+- `ConfigSource` (`crates/cores/engine/src/workspace/config_source.rs`) has one operation,
+  `read`, asked with the absolute path of a directory. It answers at once, with the root
+  configuration as a `ConfigInput` whose `directory` is the directory the configuration is
+  in, whichever directory it was asked from. This adapter is the first to fill that field
+  in from a real path.
+- The contract suite, `config_source_contract` in the engine's `testing` module, reads a
+  `ContractRepository` that whoever runs it supplies: what the root configuration is read
+  as, a directory below it and a directory outside it. This adapter's tests build those
+  directories with a real `continual.toml` and say what that file is read as, locations
+  included. The suite holds a source to no configuration of its own, so what each key is
+  read as, and how a `Location` names the file, is for this adapter's own tests to pin.
+- The directory outside the repository has no `continual.toml` in any directory above it.
+  This repository gets one at its root
+  ([Declare this repository in continual.toml](../8-self-hosting/declare-this-repository-in-continual-toml.md)),
+  so the fixture directories are built outside it, as under the system's temporary
+  directory, and not under `target/`.
+- The port's error, `ConfigSourceError`, holds `NotFound` and nothing else, and the use
+  case that loads a workspace wraps it in `LoadError::Source`
+  (`crates/cores/engine/src/workspace/load.rs`). What this adapter rejects has no way
+  through the port yet. How it gets one is open in
+  [Pipeline: open questions](../../../docs/pipeline.md#open-questions), together with how
+  the pinned version reaches the engine from a file the adapter rejects. This task
+  settles it with the contributor, and changes the suite and the fake before the port
+  (T6).
 - What a `run` that holds no word is, such as `run = ""`, is an open question in
   [Pipeline: open questions](../../../docs/pipeline.md#open-questions). The engine's `Command`
   needs a program, so this task settles with the contributor what the adapter does with one.

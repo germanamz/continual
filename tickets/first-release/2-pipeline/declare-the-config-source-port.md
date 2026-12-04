@@ -7,7 +7,7 @@ blocks:
 parent: tickets/first-release/2-pipeline/story
 points: 2
 priority: high
-status: pending
+status: completed
 ---
 
 # Declare the ConfigSource port

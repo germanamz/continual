@@ -1,7 +1,10 @@
-//! The workspace: what a repository's `continual.toml` declares, checked as it is built.
+//! The workspace: what a repository's `continual.toml` declares, read through the
+//! configuration source and checked as it is built.
 
+mod config_source;
 mod cycle;
 mod input;
+mod load;
 mod pipeline;
 mod pipeline_name;
 mod problem;
@@ -11,9 +14,12 @@ mod step_name;
 use core::num::NonZeroUsize;
 use core::time::Duration;
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
+pub use config_source::{ConfigSource, ConfigSourceError};
 pub use continual_vocabulary::{Located, Location};
 pub use input::{ConfigInput, EntryInput, PipelineInput, StepInput};
+pub use load::{LoadError, WorkspaceLoader};
 pub use pipeline::{Pipeline, PipelineEntry};
 pub use pipeline_name::PipelineName;
 pub use problem::{Problem, ProblemKind};
@@ -26,13 +32,14 @@ use step::positive_timeout;
 /// How long a step may run when neither it nor its configuration sets a `timeout`.
 const DEFAULT_TIMEOUT: Duration = Duration::from_mins(30);
 
-/// The steps and the pipelines a repository declares, each one valid, and the job limit
-/// it sets.
+/// The steps and the pipelines a repository declares, each one valid, with the directory
+/// they are declared in and the job limit the repository sets.
 ///
 /// Build one with [`Workspace::build`], which rejects a configuration that holds a
 /// problem, so a workspace never holds a malformed step or a pipeline that cannot run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Workspace {
+    directory: PathBuf,
     job_limit: Option<NonZeroUsize>,
     steps: Vec<Step>,
     pipelines: Vec<Pipeline>,
@@ -79,6 +86,7 @@ impl Workspace {
         let (steps, step_problems) = build_steps(config.steps, default_timeout);
         match (job_limit, timeout, pipelines) {
             (Ok(job_limit), Ok(_), Ok(pipelines)) if step_problems.is_empty() => Ok(Self {
+                directory: config.directory,
                 job_limit,
                 steps,
                 pipelines,
@@ -92,6 +100,12 @@ impl Workspace {
                     .collect())
             }
         }
+    }
+
+    /// The directory the workspace's configuration is in, which is where its steps run.
+    #[must_use]
+    pub fn directory(&self) -> &Path {
+        &self.directory
     }
 
     /// The step defined under `name`, or `None` when the workspace has no such step.

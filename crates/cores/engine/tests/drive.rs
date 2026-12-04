@@ -140,6 +140,7 @@ fn config<const COUNT: usize>(pipelines: [(&str, PipelineInput); COUNT]) -> Conf
     let steps = steps.collect();
     let named = |(name, pipeline): (&str, PipelineInput)| (name.to_owned(), pipeline);
     ConfigInput {
+        directory: PathBuf::from(DIRECTORY),
         jobs: None,
         timeout: None,
         steps,
@@ -207,7 +208,6 @@ impl Stage {
             let request = RunRequest {
                 workspace: &self.workspace,
                 asked,
-                directory: Path::new(DIRECTORY),
             };
             let driver = RunDriver::new(&self.tools, &self.report, jobs);
             driver.drive(request, self.stop_request()).await
@@ -500,6 +500,25 @@ fn the_command_the_directory_and_the_time_limit_of_each_step_reach_the_runner() 
             cargo(["fmt", "--all", "--check"], Duration::from_secs(90)),
             cargo(["nextest", "run"], Duration::from_mins(20)),
         ]
+    );
+}
+
+#[test]
+fn each_step_runs_in_the_directory_its_configuration_is_in() {
+    let mut config = config([("quick", quick())]);
+    config.directory = PathBuf::from("/work/app");
+    let stage = Stage::of(config);
+    stage.pass(["fmt", "conventions"]);
+    let driving = stage.drive(&["quick"]);
+    assert_eq!(driving.verdict().kind(), VerdictKind::Passed);
+    let invocations = stage.tools.invocations();
+    let directories: Vec<&Path> = invocations
+        .iter()
+        .map(|invocation| invocation.directory.as_path())
+        .collect();
+    assert_eq!(
+        directories,
+        [Path::new("/work/app"), Path::new("/work/app")]
     );
 }
 

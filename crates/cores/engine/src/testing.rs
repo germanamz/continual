@@ -2,8 +2,10 @@
 //! of a port passes, and the fake that stands in for its adapter in the engine's own
 //! tests. Compiled only with the `testing` feature.
 
+mod config_source;
 mod report;
 
+pub use config_source::{ContractRepository, FakeConfigSource, config_source_contract};
 pub use report::{FakeReport, Reported, Written, report_contract};
 
 use core::cell::{Cell, RefCell};
