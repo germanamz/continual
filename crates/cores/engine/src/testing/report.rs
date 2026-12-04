@@ -2,6 +2,7 @@
 //! its adapter in the engine's own tests.
 
 use core::cell::{Cell, RefCell};
+use std::path::PathBuf;
 
 use crate::pipeline::{Failure, Outcome, OutputLine, OutputStream, Report, Run, RunEntry, Verdict};
 use crate::workspace::{
@@ -165,6 +166,7 @@ fn contract_workspace() -> Workspace {
         entry("test", Some("clippy")),
     ]);
     let config = ConfigInput {
+        directory: PathBuf::from("/repository"),
         jobs: None,
         timeout: None,
         steps: steps.into(),

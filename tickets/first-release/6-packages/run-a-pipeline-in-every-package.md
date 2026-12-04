@@ -28,9 +28,11 @@ The run rules at the end of [Pipeline: packages](../../../docs/pipeline.md#packa
   yet: it is the pipelines asked for in the order asked, each after the pipelines it
   depends on, and within a pipeline the written order.
 - `RunDriver::drive` (`crates/cores/engine/src/pipeline/drive.rs`) runs every entry in one
-  directory, and hands `ToolRunner` that directory with each command. A package's tool
-  runs in the directory the root configuration registers the package under
-  (`[workspace] packages`), so each entry's command takes the directory of its package.
+  directory, the workspace's (`Workspace::directory`), which is the one the root's
+  configuration input says it is in, and hands `ToolRunner` that directory with each
+  command. A package's tool runs in the directory the root configuration registers the
+  package under (`[workspace] packages`), so each entry's command takes the directory of
+  its package.
 - `Report` gets each line with the `RunEntry` that wrote it
   (`Report::pass_through` in `crates/cores/engine/src/pipeline/report.rs`), and that entry
   names no package. Once an entry names its package, a report has it with every line, and

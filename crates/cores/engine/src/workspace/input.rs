@@ -3,6 +3,7 @@
 
 use core::time::Duration;
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use continual_vocabulary::{Located, Location};
 
@@ -12,6 +13,8 @@ use super::step::{CheckEntry, Command};
 /// turns it into a workspace or says what is wrong with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigInput {
+    /// The directory the configuration is in, which is where its steps run.
+    pub directory: PathBuf,
     /// `[continual] jobs`: how many entries may run at once, when the configuration
     /// says. Any whole number the file can hold, so the workspace judges it.
     pub jobs: Option<Located<i64>>,

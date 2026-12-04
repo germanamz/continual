@@ -21,19 +21,26 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
   from ([Library crates](#library-crates)).
 - The engine core exposes the step definitions and the pipelines of its `workspace` module:
   `Workspace::build` turns configuration input into a workspace of valid steps and
-  pipelines, or reports every problem with its location. It also exposes the `Run` of its
-  `pipeline` module, a state machine: `Run::plan` plans the pipelines asked for and the
-  pipelines they depend on, and the run then hands over each entry that may start, records
-  how each one ended, can be asked to stop and ends with a verdict
-  ([Pipeline](pipeline.md#the-engine-core)).
-- The engine core declares its first driven ports, `ToolRunner` and `Report`, and exposes
-  `RunDriver`, the use case that plans a run, drives it through the first and shows it to
-  the second: as many entries at once as the job limit allows, each line a tool writes
-  passed to the report as it arrives, why each failed entry failed, the verdict last, and
-  every running tool stopped once the caller's request to stop ends. It refuses a run that
-  holds a check step, since nothing runs one yet. Behind its `testing` feature the core
-  exposes each port's contract suite and its fake
+  pipelines, which keeps the directory its configuration is in, or reports every problem
+  with its location. It also exposes the `Run` of its `pipeline` module, a state machine:
+  `Run::plan` plans the pipelines asked for and the pipelines they depend on, and the run
+  then hands over each entry that may start, records how each one ended, can be asked to
+  stop and ends with a verdict ([Pipeline](pipeline.md#the-engine-core)).
+- The engine core declares the driven port `ConfigSource` and exposes `WorkspaceLoader`,
+  the use case that loads a workspace through it. Asked from a directory, the source
+  finds the repository's root configuration in it or above it and reads it as
+  configuration input, and the use case builds the workspace, or says why there is none:
+  the source's error, as when no configuration is found, or every problem of the
+  configuration. Nothing implements the port yet but its fake
   ([Pipeline](pipeline.md#ports-and-adapters)).
+- The engine core declares two more driven ports, `ToolRunner` and `Report`, and exposes
+  `RunDriver`, the use case that plans a run, drives it through the first and shows it to
+  the second: each step in the workspace's directory, as many entries at once as the job
+  limit allows, each line a tool writes passed to the report as it arrives, why each
+  failed entry failed, the verdict last, and every running tool stopped once the caller's
+  request to stop ends. It refuses a run that holds a check step, since nothing runs one
+  yet. Behind its `testing` feature the core exposes each port's contract suite and its
+  fake ([Pipeline](pipeline.md#ports-and-adapters)).
 - The terminal adapter `continual-terminal` exposes `Terminal`, which implements the
   engine's `Report` on two outputs it is given, any two writers. It writes each line a tool
   wrote to the output of its stream, bare in a run of a single entry and after the name of
@@ -64,7 +71,7 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
 
 | Crate | Path | Role |
 | --- | --- | --- |
-| `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions and the pipelines of its `workspace` module, with the configuration input they are built from and the problems they are rejected with, and the run of its `pipeline` module, with its outcomes and its verdict, the use case that drives it, the `ToolRunner` port it is driven through and the `Report` port it is shown through. No I/O and no technology dependencies. |
+| `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions and the pipelines of its `workspace` module, with the configuration input they are built from, the problems they are rejected with, the `ConfigSource` port that input is read through and the use case that loads a workspace through it, and the run of its `pipeline` module, with its outcomes and its verdict, the use case that drives it, the `ToolRunner` port it is driven through and the `Report` port it is shown through. No I/O and no technology dependencies. |
 | `continual-registry` | `crates/cores/registry/` | The registry core: domain types and, as they arrive, driven-port traits. No I/O and no technology dependencies. |
 | `continual-vocabulary` | `crates/libraries/vocabulary/` | The library crate: the data several cores mean the same way, so far `Location`, `Located<T>` and `Name`. No I/O and no technology dependencies. |
 | `continual-terminal` | `crates/adapters/terminal/` | The terminal adapter: the engine's `Report` on two outputs, with the wording of what Continual prints itself. It depends on the engine and on no external crate. |
@@ -83,7 +90,7 @@ the contract suite of each of its ports and the fake that stands in for the adap
 The core's own tests enable the feature through a dev-dependency on the crate itself, and
 an adapter's tests enable it to run the suite against the adapter, as those of
 `continual-terminal` do for `Report` and those of `continual-process` for `ToolRunner`.
-The engine is the first core with one, for `ToolRunner` and `Report`.
+The engine is the first core with one, for `ConfigSource`, `ToolRunner` and `Report`.
 
 `arch.toml` classifies every crate as core, library crate, composition root, adapter or
 tooling. It names `crates/cores` as the directory that holds the cores, so every crate under
@@ -105,7 +112,8 @@ Continual's rules are split into cores. Each is a crate under `crates/cores/<nam
 holds one unit of logic and depends on no other core. Of the workspace's crates it may use
 only [library crates](#library-crates).
 The registry core is there already and holds `CheckName`, and so is the engine core, which
-holds the step definitions and the pipelines of its `workspace` module and, in its
+holds the step definitions and the pipelines of its `workspace` module, with the
+`ConfigSource` port and the use case that loads a workspace through it, and, in its
 `pipeline` module, the run, the use case that drives it and the `ToolRunner` and `Report`
 ports. The rest of both and the other cores are planned.
 

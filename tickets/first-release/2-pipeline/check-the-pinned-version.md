@@ -20,6 +20,21 @@ pins, unless the run is unpinned, so every machine runs the same release.
 The `[continual] version` bullet in
 [Pipeline: `continual.toml`](../../../docs/pipeline.md#continualtoml).
 
+## Carried over
+
+- The use case that loads a workspace is `WorkspaceLoader`
+  (`crates/cores/engine/src/workspace/load.rs`). It is built with `ConfigSource`, asked
+  with a directory, and answers with the `Workspace` or with `LoadError`, which holds the
+  source's error (`Source`) or every problem of the configuration
+  (`InvalidConfiguration`). It takes no version and no word on whether the run is
+  unpinned, and giving it both is this task's.
+- The configuration input holds no version. A new field on `ConfigInput` stops every test
+  that builds the record field by field from compiling, and editing those tests is a
+  guarded change (G5), so ask the contributor before the edit.
+- How the pinned version reaches the engine from a file whose other keys the
+  configuration adapter rejects is open in
+  [Pipeline: open questions](../../../docs/pipeline.md#open-questions).
+
 ## Behaviours to test
 
 - A binary version that differs from the pin stops the load with a problem that names both

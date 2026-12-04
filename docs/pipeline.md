@@ -554,7 +554,17 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   with its entries in written order. Each `depends_on`, a pipeline's or an entry's, is a
   list whose items each carry their location, and one that lists none is no `depends_on`.
   An entry's `required` arrives only when the entry sets it, and the workspace applies the
-  default.
+  default. The input also holds the directory its configuration is in, which is where the
+  configuration's steps run, and the workspace keeps it.
+
+  The use case that loads a workspace is `WorkspaceLoader`. The composition root builds it
+  with `ConfigSource`, and it is asked with a directory, the one Continual was started in.
+  It asks the source for the root configuration of the repository that directory is in and
+  builds the `Workspace` from what the source read. It answers with the workspace, or with
+  why there is none: the source's own error, as when no configuration is found, or every
+  problem of the configuration, each at the location the source gave the item that is
+  wrong. Either way the run cannot start. The second prints as one line for each problem,
+  in the order below.
 
   Building reports every problem at once instead of stopping at the first (E9): `jobs` and
   the configuration's `timeout` first, then the steps in the order of their names, then
@@ -649,20 +659,20 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
 
 The use case that drives a run is `RunDriver`, in the `pipeline` module. The composition
 root builds it with `ToolRunner`, with `Report` and with the job limit of a workspace that
-sets no `jobs`, the number of CPUs. It is asked with a workspace, the names of the pipelines asked for, the
-directory the workspace's steps run in and a request to stop. That directory is the
-configuration's to give, since a step runs where its package is: the root where the root
-`continual.toml` is, and a package in the directory `[workspace] packages` registers it
-under ([packages](#packages)). So it comes with the configuration input once `ConfigSource`
-reads one, and until then the caller passes it beside the workspace. The use case plans
-the run and then drives it as futures. Each entry it starts is one future, which
-`ToolRunner` hands over for the command of the entry's step, that directory and the step's
-time limit. The use case keeps as many of them running as the job limit allows,
-started in the order the `Run` gives, passes each output line to `Report` as it arrives,
-with the entry that wrote it and its stream, records each outcome when its future ends and
-starts what that makes ready, until nothing is running or ready. Each path from a pipeline's
-starting entry to its last one therefore advances on its own. Entries whose futures end
-together are recorded in the order they started.
+sets no `jobs`, the number of CPUs. It is asked with a workspace, the names of the
+pipelines asked for and a request to stop. The use case plans the run and then drives it
+as futures. Each entry it starts is one future, which `ToolRunner` hands over for the
+command of the entry's step, the directory the step runs in and the step's time limit.
+That directory is the configuration's to give, since a step runs where its package is: the
+root where the root `continual.toml` is, and a package in the directory
+`[workspace] packages` registers it under ([packages](#packages)). So it comes with the
+configuration input, the workspace keeps it, and the use case reads it there: no caller
+passes a directory beside the workspace. The use case keeps as many of those futures
+running as the job limit allows, started in the order the `Run` gives, passes each output
+line to `Report` as it arrives, with the entry that wrote it and its stream, records each
+outcome when its future ends and starts what that makes ready, until nothing is running or
+ready. Each path from a pipeline's starting entry to its last one therefore advances on
+its own. Entries whose futures end together are recorded in the order they started.
 
 The request to stop is a future of the caller's, which ends once Continual is interrupted
 or told to stop, and never otherwise. The use case waits on it beside the entries' futures,
@@ -733,6 +743,22 @@ bridge:
 | `ChangeHistory` | The staged files and the files with uncommitted changes, for events; and each `continual.toml` at the merge base with a revision, with its text, for the configuration at the base revision | `crates/adapters/git` ([Built-in checks](built-in-checks.md#ports-and-adapters)) |
 | `Report` | Take the entries of the run it is to show, pass a step's output line through, show why a step failed, show the verdict | `crates/adapters/terminal` |
 
+- `ConfigSource` is declared in the engine's `workspace` module, with its contract suite
+  and its fake in the engine's `testing` module. It is asked for the root configuration of
+  the repository a directory is in. It looks in that directory and then in each directory
+  above it, the nearest first, and reads the first configuration it finds as configuration
+  input, as written and with nothing judged. The input says which directory the
+  configuration is in, whichever directory the source was asked from. A source that finds
+  no configuration fails with the directory it was asked from, and it fails in no other
+  way yet ([open questions](#open-questions)). It answers at once and not as a future:
+  Continual reads every configuration before it runs anything, so nothing runs beside the
+  reading. The suite reads a repository that whoever runs it supplies, a record for the
+  fake and directories with a real `continual.toml` for an adapter: what the root
+  configuration is read as, a directory below it and a directory outside it. It holds a
+  source to reading the configuration the same from its own directory and from below it,
+  to saying which directory it is in, and to finding none outside. The package
+  configurations and the input from one configuration's text are not asked for yet
+  ([packages](#packages)).
 - `ToolRunner` is declared in the engine's `pipeline` module, with its contract suite and
   its fake in the engine's `testing` module. It is asked for one command at a time, as an
   invocation: the command, its directory and its time limit. The future it hands over
@@ -934,6 +960,29 @@ on that runtime, and maps the verdict to the exit code (A2).
   language's futures: the runtime that executes them is built outside the cores (B1, B6).
   Rejected: running a check step inline in the use case's loop, which holds up the lines and
   outcomes of the tools running beside it; and threads in the engine.
+- **The configuration input holds the directory its configuration is in.** A step runs
+  where its configuration is, and only the source that found the configuration knows
+  where that is. Take `continual run ci` started in `/repository/crates/engine`, with the
+  root `continual.toml` in `/repository`: the source walks up to it, the input says
+  `/repository`, the workspace keeps that, and the run launches each step there. Rejected:
+  the directory beside the input in the source's answer and beside the workspace in the
+  loader's, which leaves every caller to carry it to the run and a workspace of several
+  packages with nowhere to keep theirs; and the caller passing the run a directory of its
+  own, which is the one Continual was started in and not the one the configuration is in.
+- **`ConfigSource` answers at once.** The ports that wait on the repository while a run
+  goes are asynchronous, so that a check waiting for git holds nothing up
+  ([Built-in checks](built-in-checks.md#ports-and-adapters)). A workspace is loaded before
+  any run is planned, when nothing runs that the reading could hold up. Rejected: a
+  future, which every caller would have to wait on for no entry's sake.
+- **The contract of `ConfigSource` takes what the configuration is read as from whoever
+  runs it.** The engine knows the configuration input and no file format. So the suite
+  pins what every source owes the engine whatever it reads: the same answer from the
+  configuration's own directory and from below it, the configuration's directory, and no
+  configuration where none is. What each key of a `continual.toml` is read as is the
+  adapter's, and the adapter's own tests hold it to that. Rejected: a suite that states a
+  configuration in words, item by item and line by line, for whoever runs it to write
+  out, which puts the layout of a file into the engine and makes the fake a second
+  reader of it.
 - **A run starts an entry as it hands it over.** `start_next` is the only way to start an
   entry, so a caller starts nothing but the first ready entry in the fixed order, and the
   run knows what is running without being told. Rejected: a list of the ready entries with
@@ -1183,6 +1232,18 @@ on that runtime, and maps the verdict to the exit code (A2).
   holds a tool step's command as a program and its arguments, so a `run` without a program
   cannot reach the engine as a command, and the configuration adapter meets it first, when
   it splits `run` ([Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)).
+- How what the configuration adapter rejects reaches the engine. `ConfigSource` fails in
+  one way so far, when it finds no configuration. An unknown key, a value of the wrong
+  type, a timeout that is no duration, an unclosed quote and a shell operator in a `run`
+  are the adapter's to report, each at its line ([`continual.toml`](#continualtoml)), and
+  so is a file it cannot read at all. The port's error has no place for them yet, and
+  neither has the error of the use case that loads a workspace. The pinned version adds
+  to it: a binary of another version reports only the mismatch, so the version must reach
+  the engine from a file whose other keys the adapter rejects. One answer could hold both,
+  the version as far as it was read beside what was rejected, or the source could be
+  asked for the version first, in an operation of its own
+  ([Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md),
+  [Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md)).
 - Which task gives the engine a step's `install`. The step definitions hold `run`, `checks`
   and `timeout`, and no ticket of the
   [pipeline story](../tickets/first-release/2-pipeline/story.md) lists `install` among the

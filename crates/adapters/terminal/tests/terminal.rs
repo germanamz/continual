@@ -246,6 +246,7 @@ fn workspace<const COUNT: usize>(pipelines: [(&str, PipelineInput); COUNT]) -> W
     let steps = steps.collect();
     let named = |(name, pipeline): (&str, PipelineInput)| (name.to_owned(), pipeline);
     let config = ConfigInput {
+        directory: std::path::PathBuf::from("/repository"),
         jobs: None,
         timeout: None,
         steps,

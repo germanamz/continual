@@ -87,6 +87,7 @@ fn config<const COUNT: usize>(pipelines: [(&str, PipelineInput); COUNT]) -> Conf
     let step = |(name, at): (&str, usize)| (name.to_owned(), tool_step(at));
     let named = |(name, pipeline): (&str, PipelineInput)| (name.to_owned(), pipeline);
     ConfigInput {
+        directory: std::path::PathBuf::from("/repository"),
         jobs: None,
         timeout: None,
         steps: STEPS.into_iter().map(step).collect(),

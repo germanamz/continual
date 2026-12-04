@@ -6,7 +6,6 @@ use core::future::{Future, poll_fn};
 use core::num::NonZeroUsize;
 use core::pin::{Pin, pin};
 use core::task::{Context, Poll};
-use std::path::Path;
 
 use crate::workspace::{StepKind, Workspace};
 
@@ -47,7 +46,7 @@ impl<'ports> RunDriver<'ports> {
     /// Plans the run that `request` asks for and drives it to its verdict.
     ///
     /// Each entry runs as one command of the tool runner: its step's command, in the
-    /// directory of the request, with the step's timeout as its time limit. No more
+    /// directory of the workspace, with the step's timeout as its time limit. No more
     /// entries run at once than the workspace's job limit, or the driver's own when
     /// the workspace has none, and entries start in the run's order. How each
     /// command ended is recorded as its entry's outcome, and the entries that makes
@@ -102,15 +101,13 @@ impl<'ports> RunDriver<'ports> {
     }
 }
 
-/// What a run is asked to do: the pipelines to run, of which workspace, and where.
+/// What a run is asked to do: the pipelines to run, and of which workspace.
 #[derive(Debug, Clone, Copy)]
 pub struct RunRequest<'request> {
     /// The workspace whose pipelines are asked for.
     pub workspace: &'request Workspace,
     /// The names of the pipelines asked for, in the order asked.
     pub asked: &'request [&'request str],
-    /// The directory the workspace's steps run in.
-    pub directory: &'request Path,
 }
 
 /// Why a run was not driven.
@@ -143,8 +140,8 @@ impl fmt::Display for DriveError {
 
 impl core::error::Error for DriveError {}
 
-/// The command each entry of `run` runs, as `request` has it run: in the request's
-/// directory, with its step's timeout as its time limit.
+/// The command each entry of `run` runs, as `request` has it run: in the directory of
+/// the request's workspace, with its step's timeout as its time limit.
 ///
 /// # Errors
 ///
@@ -165,7 +162,7 @@ fn invocations_of(
             StepKind::Tool(command) => {
                 let invocation = Invocation {
                     command: command.clone(),
-                    directory: request.directory.to_path_buf(),
+                    directory: request.workspace.directory().to_path_buf(),
                     time_limit: step.timeout(),
                 };
                 invocations.push((entry, invocation));
