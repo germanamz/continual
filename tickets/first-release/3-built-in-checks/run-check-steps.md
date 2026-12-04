@@ -68,6 +68,10 @@ row and the `toml-config` note in
 - The use case keeps one boxed future for each running entry and polls them together in
   `Driving::advance`, beside the request to stop. A check entry's future joins that list
   and counts as one job like the others.
+- How the run's inputs reach the use case that drives a run is not designed. They are
+  what the command line says of an execution, and whether the engine asks `Execution`
+  for them, as it asks for the binary's version, is open in
+  [Pipeline: open questions](../../../docs/pipeline.md#open-questions).
 
 ## Behaviours to test
 

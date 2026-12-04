@@ -47,7 +47,13 @@ or value at its line.
   [Pipeline: open questions](../../../docs/pipeline.md#open-questions), together with how
   the pinned version reaches the engine from a file the adapter rejects. This task
   settles it with the contributor, and changes the suite and the fake before the port
-  (T6).
+  (T6). How the pinned version reaches the engine is settled before the version check is
+  built. When [Check the pinned version](check-the-pinned-version.md) is built before
+  this task, that half is settled already.
+- Two more questions about `[continual] version` are open in the same section, and this
+  adapter is the first to read the key: what a configuration that pins no version loads
+  as, which is with any binary for now, and what a pin that is no version is, such as
+  `version = "latest"`, which nothing rejects yet.
 - What a `run` that holds no word is, such as `run = ""`, is an open question in
   [Pipeline: open questions](../../../docs/pipeline.md#open-questions). The engine's `Command`
   needs a program, so this task settles with the contributor what the adapter does with one.

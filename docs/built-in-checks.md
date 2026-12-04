@@ -336,6 +336,16 @@ or adapter changes, unless the rule needs a fact that no adapter reads yet.
   ([Pipeline](pipeline.md#ports-and-adapters)), and the commit-messages core's `Patterns`,
   with the `regex` crate. A core that needs a third-party library asks for it this way,
   through a port of its own, so no core carries an external dependency.
+
+  > Planned: [Create the execution context](../tickets/first-release/2-pipeline/create-the-execution-context.md)
+
+  The adapter also holds what the execution is given from outside the repository: the
+  number of CPUs, the binary's version, the platform's command-line limit and what the
+  command line says of the execution. The composition root reads them and builds the
+  adapter with them, so the adapter reads nothing itself. It answers the engine's
+  `Execution` with them ([Pipeline](pipeline.md#ports-and-adapters)), and the crate
+  arrives with that port. A core that needs one of those values asks as the engine does,
+  through a port of its own that holds the operations it asks.
 - A step's checks are one future of the run ([Pipeline](pipeline.md#the-engine-core)). The
   operations that wait on the repository are asynchronous: `SourceTree`, `ChangeHistory`,
   `BaseEntries` and a check's inspection through `Check`. A check that waits for git

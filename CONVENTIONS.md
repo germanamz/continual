@@ -103,10 +103,11 @@ crates.
 | Reading the repository's files | driven adapter `git` | `SourceTree` | `registry`, `architecture` |
 | Comparing the working tree with a base revision | driven adapter `git` | `ChangeHistory` | `engine`, `guard`, `commit-messages` |
 | Reading a language's comments, imports, tests and manifests | driven adapter per language, Rust first | `LanguageSyntax` | `comments`, `architecture`, `guard`, `rust-workspace-lints` |
+| Reading what an execution is given from outside the repository: the binary's version, the machine's limits and what the command line says of the execution | driven adapter `context`, the execution context | `Execution` | `engine` |
 | Waiting out a check step's time limit | driven adapter `context`, the execution context | `Timer` | `engine` |
 | Matching text against a repository's patterns | driven adapter `context`, the execution context | `Patterns` | `commit-messages` |
 | Reading the repository's gate rules | bridge `gate-engine` | `GateRules` | `gate` |
-| Clock, randomness, IDs, environment | values passed in by the composition root | plain arguments; a `Clock` trait only if a rule needs the time | |
+| Clock, randomness, IDs | values passed in by the composition root | plain arguments; a `Clock` trait only if a rule needs the time | |
 | CLI | driving adapter in `crates/continual` | calls core types directly | |
 | Agent-harness hooks | driving adapter in `crates/continual`, Claude Code first | calls core types directly | |
 

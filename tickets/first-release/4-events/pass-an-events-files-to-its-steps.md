@@ -37,6 +37,10 @@ a step whose filtered files are empty, so a tool sees exactly the files the mome
   the command line needs one of its own. Each failed outcome holds its reason, which is
   all a report has to say why the entry failed, so that one holds how many files the step
   held.
+- The platform's command-line limit is a value of the execution
+  ([Pipeline: decisions](../../../docs/pipeline.md#decisions)). It is one more operation
+  of the engine's `Execution`, added to the contract suite first, then to the fake, then
+  to the `continual-context` adapter (T6).
 
 ## Behaviours to test
 
@@ -55,7 +59,8 @@ a step whose filtered files are empty, so a tool sees exactly the files the mome
 ## Done when
 
 - The rules are tested in the engine core with fakes.
-- The composition root passes the platform's command-line limit to the engine.
+- The engine asks `Execution` for the platform's command-line limit, and the
+  `continual-context` adapter answers with the limit the composition root read.
 - If matching globs needs a library, the engine asks for it through a port that the
   execution context answers, as the commit-messages core asks for patterns, and its
   allow-list in `arch.toml` stays empty.

@@ -139,7 +139,7 @@ there already. The others are planned:
 | `continual-terminal` | `crates/adapters/terminal/` | The engine's `Report` | [Pipeline](pipeline.md#ports-and-adapters) |
 | `continual-git` | `crates/adapters/git/` | `SourceTree` and `ChangeHistory`, for each core that declares one | [Built-in checks](built-in-checks.md#ports-and-adapters) |
 | `continual-rust` | `crates/adapters/rust/` | `LanguageSyntax` for Rust, for each check core that declares one | [Built-in checks](built-in-checks.md#ports-and-adapters) |
-| `continual-context` | `crates/adapters/context/` | The execution context: the engine's `Timer` and the commit-messages core's `Patterns` | [Built-in checks](built-in-checks.md#ports-and-adapters) |
+| `continual-context` | `crates/adapters/context/` | The execution context: the engine's `Execution` and `Timer` and the commit-messages core's `Patterns` | [Built-in checks](built-in-checks.md#ports-and-adapters) |
 
 A core that needs another core declares a driven port too, and a bridge answers it by calling
 the other core. A bridge depends on the two cores it joins and, library crates aside, on
@@ -385,7 +385,10 @@ configuration.
   a third-party library does, as the commit-messages core needs regular expressions, declares
   a port for it, and the `context` adapter answers. Every core's allow-list stays empty, and
   the one object the composition root builds for a run is where the next such need goes
-  ([Built-in checks](built-in-checks.md#decisions)). Rejected: a crate that every core
+  ([Built-in checks](built-in-checks.md#decisions)). What an execution is given from
+  outside the repository, such as the binary's version, goes the same way: the adapter
+  holds it, and a core asks for it through a port ([Pipeline](pipeline.md#decisions)).
+  Rejected: a crate that every core
   depends on and receives when it runs, which would hold a port or a technology, and a
   library crate holds neither (H6, H7).
 - **One tokenizer of Continual's own splits command lines.** A step's `run` and the command
