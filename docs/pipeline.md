@@ -672,9 +672,11 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   into batches when the step sets `batch`.
 
 The use case that drives a run is `RunDriver`, in the `pipeline` module. The composition
-root builds it with `ToolRunner`, with `Report` and with the job limit of a workspace that
-sets no `jobs`, the number of CPUs. It is asked with a workspace, the names of the
-pipelines asked for and a request to stop. The use case plans the run and then drives it
+root builds it with `ToolRunner`, with `Report` and with `Execution`. It is asked with a
+workspace, the names of the pipelines asked for and a request to stop. The job limit of
+the run is the workspace's `jobs`. The limit of a workspace that sets none is the number
+of CPUs, which is the execution's to give, so the use case asks `Execution` for it and no
+caller passes a number. The use case plans the run and then drives it
 as futures. Each entry it starts is one future, which `ToolRunner` hands over for the
 command of the entry's step, the directory the step runs in and the step's time limit.
 That directory is the configuration's to give, since a step runs where its package is: the
@@ -687,12 +689,6 @@ line to `Report` as it arrives, with the entry that wrote it and its stream, rec
 outcome when its future ends and starts what that makes ready, until nothing is running or
 ready. Each path from a pipeline's starting entry to its last one therefore advances on
 its own. Entries whose futures end together are recorded in the order they started.
-
-> Planned: [Create the execution context](../tickets/first-release/2-pipeline/create-the-execution-context.md)
-
-The number of CPUs is the execution's to give, so the composition root builds the use case
-with `Execution` in place of that number, and the use case asks the execution for the job
-limit of a workspace that sets no `jobs`.
 
 > Planned: [Run pipelines from the command line](../tickets/first-release/2-pipeline/run-pipelines-from-the-command-line.md)
 
@@ -811,22 +807,25 @@ bridge:
   supplies. It holds a report to those rules and to naming the step of a failed entry and
   of each failed and each skipped entry of the verdict, and to no wording, which is the
   adapter's.
-- `Execution` stands for the execution Continual is in.
-
-  > Planned: [Create the execution context](../tickets/first-release/2-pipeline/create-the-execution-context.md)
-
-  It is declared in a module of the engine's own, `execution`, beside the feature
-  modules, since use cases of each of them ask it, with its contract suite and its fake in
-  the engine's `testing` module. It holds one operation for each value that a use case
-  asks for, and an operation arrives with the task that first asks: the number of CPUs
-  first, for `RunDriver`. A value the engine needs later is therefore one more operation,
-  and no call that builds a use case changes for it. An execution only answers. It
-  answers at once and not as a future, the same for as long as the execution lasts, and no
-  operation fails: nothing it is asked for changes while Continual runs. It says nothing
-  of the repository, which `ConfigSource` reads, and nothing of what one use case is
-  asked with, such as the directory a workspace is loaded from. The suite takes the
-  values an execution was built with from whoever runs it, for the fake and for an
-  adapter alike, and holds an execution to answering with them each time it is asked.
+- `Execution` stands for the execution Continual is in. It is declared in a module of the
+  engine's own, `execution`, beside the feature modules, since use cases of each of them
+  ask it, with its contract suite and its fake in the engine's `testing` module. It holds
+  one operation for each value that a use case asks for, and an operation arrives with
+  the task that first asks: the number of CPUs first, for `RunDriver`. A value the engine
+  needs later is therefore one more operation, and no call that builds a use case changes
+  for it. An execution only answers. It answers at once and not as a future, the same for
+  as long as the execution lasts, and no operation fails: nothing it is asked for changes
+  while Continual runs. It says nothing of the repository, which `ConfigSource` reads, and
+  nothing of what one use case is asked with, such as the directory a workspace is loaded
+  from. The number of CPUs is one or more, so no use case meets a machine without one.
+  The suite takes the values an execution was built with from whoever runs it, as one
+  record, for the fake and for an adapter alike, and holds an execution to answering with
+  them each time it is asked. The fake holds a value for every operation from the start,
+  one CPU among them, and a test gives it one value at a time, each with the method named
+  for that value. A test therefore names only the values it is about, and an operation
+  that arrives later changes no test that builds a fake. The version of the binary,
+  whether the execution is unpinned, the job limit the command line asks for and the
+  platform's command-line limit are not asked for yet.
 - `toml-config` walks up from the directory it is given to the nearest `continual.toml`, and on
   to the root when that one is a package configuration. It owns the serde DTOs (M1, M4),
   rejects unknown keys and wrong types with their line numbers (V1), and splits `run` into
@@ -914,6 +913,11 @@ bridge:
   to write a prefix, when there is more than one, and how to name an entry, by its step
   alone or by its pipeline too. From one operation to the next it keeps nothing else but
   whether the last line it wrote to each output has ended.
+- `context` is the `ExecutionContext` of `continual-context`, the execution context
+  ([Built-in checks](built-in-checks.md#ports-and-adapters)). It is built with each value
+  it answers `Execution` with, so far the number of CPUs, and it reads none of them
+  itself: whoever builds it reads each value once, and the context answers with it for as
+  long as it lives. Nothing builds one yet but its tests.
 
 ### Composition root
 
@@ -1004,13 +1008,18 @@ on that runtime, and maps the verdict to the exit code (A2).
   `--jobs`, are the same for every use case of one execution. The composition root packs
   them into the execution context once, and the engine asks for each through `Execution`.
   A value the engine needs later is then one more operation of the port: no call that
-  builds a use case changes for it, and neither does a test that builds one. What one use
+  builds a use case changes for it, and neither does a test that builds one. The fake
+  keeps that for the tests. It holds a value for every operation from the start, and a
+  test gives it one value at a time, so a test that builds a fake names only the values
+  it is about. What one use
   case is asked with stays an argument of its operation: the directory a workspace is
   loaded from, the pipelines asked for and the request to stop. Rejected: a plain argument
   for each value, which changes every call that builds the use case whenever a value is
   added, and every test that makes such a call; a record of the engine's that every use
   case takes, which stops every test that builds the record field by field from compiling
-  when a field is added, as the configuration input does; and a record in a library crate
+  when a field is added, as the configuration input does; a fake that is built from all
+  of its values at once, which brings the same change back to every test that builds
+  one; and a record in a library crate
   that every core receives, where a new field is not a backwards compatible change (H8)
   ([Workspace](workspace.md#decisions)).
 - **The scheduler is a state machine in the engine, and every entry runs as a future.** `Run`
@@ -1329,6 +1338,13 @@ on that runtime, and maps the verdict to the exit code (A2).
   the line could be its own, with nothing from the use case
   ([Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md),
   [Run pipelines from the command line](../tickets/first-release/2-pipeline/run-pipelines-from-the-command-line.md)).
+- What the number of CPUs is on a machine that does not say. Take a platform on which the
+  standard library's count of the CPUs fails, as it does where the count is not supported
+  or may not be read. `Execution` answers with one CPU or more, and no operation of it
+  fails, so the composition root hands the execution context a number all the same.
+  Nothing says which: one CPU, which runs one entry at a time wherever a workspace sets
+  no `jobs`, or no run at all, with the reason
+  ([Run pipelines from the command line](../tickets/first-release/2-pipeline/run-pipelines-from-the-command-line.md)).
 - Whether the run's inputs reach the engine through `Execution`. The base revision, the
   commit range, the pull request's title and body, and `--ci` with its labels are what
   the command line says of an execution, as `--unpinned` is. They are a record of the

@@ -68,9 +68,16 @@ a log of what a session did.
   `Execution`, and its module, the number of CPUs as its first operation with `RunDriver`
   built with the port, `--jobs` and the platform's command-line limit as later operations,
   the directory a workspace is loaded from staying an argument, and the composition root
-  reading the values the adapter holds. That the execution context is the planned
+  reading the values the adapter holds. And for what the task that created the execution
+  context decided there, which the contributor was told as a list when the change was
+  ready: the port answering with one CPU or more, the suite taking the values an
+  execution was built with as one record, the fake holding one CPU from the start and
+  taking one value at a time, and the adapter taking each value as an argument. That the
+  execution context is the planned
   `continual-context` adapter, which each core asks through a port of its own, and that
-  it is built before the version check, is the contributor's own choice. That the
+  it is built before the version check, is the contributor's own choice, and so is the
+  helper of its own, `Stage::drive_in`, through which the tests of the use case that
+  drives a run hand it a fake execution. That the
   configuration input holds the directory its configuration is in is the contributor's
   own choice. That an outcome holds its reason
   is the contributor's own choice too, and so are three of the terminal's: its own lines
@@ -94,6 +101,18 @@ a log of what a session did.
   `testing/report.rs`. A new field on a variant of `Outcome` does the same to the
   tests that write the variant, and to the expected values that print it: for the reasons
   of the failed outcomes they chose to edit each site and each expected value.
+
+## The engine's execution
+
+- A new value of the execution is one more operation of `Execution`, added to the
+  contract suite first, then to the fake, then to the `continual-context` adapter (T6).
+  It changes three places in existing tests, and each edit is a guarded change (G5): ask
+  the contributor before it. The suite takes the values as one record, `ContractValues`,
+  which two sites build field by field: `built_with` in the engine's `execution` tests
+  and `the_execution_context_passes_the_contract` in the adapter's tests. The adapter
+  takes each value as an argument of `ExecutionContext::new`, which one site calls,
+  `context_with_cpus` in the adapter's tests. `FakeExecution` only gains a value it holds
+  from the start and a method that changes it, so no test that builds a fake changes.
 
 ## Tickets and Tusk
 

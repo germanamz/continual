@@ -25,7 +25,10 @@ The planned paragraph of the `guard` entry in
 - The gap showed in the task that declared `ConfigSource`. Its change took a line out of
   `Stage::drive_with_jobs` in `crates/cores/engine/tests/drive.rs`, a method of a test
   helper that builds the request every test of the use case drives, and the guard's
-  findings did not list it.
+  findings did not list it. The task that created the execution context changed the same
+  block again, with the contributor's approval. It moved the body of that method into a
+  new one, `Stage::drive_in`, and left `drive_with_jobs` to call it, and the guard listed
+  neither. Told one by one, that is a changed method and a new one.
 - Test code is gathered in `collect` in `xtask/src/guard/tests_diff.rs`, which keeps each
   item of a test file or a test module that `named` gives a name. `named` gives an `impl`
   block none, under an `#[expect]` whose reason says that items without a name hold no

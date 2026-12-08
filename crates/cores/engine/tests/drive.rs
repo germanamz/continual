@@ -15,6 +15,7 @@ use continual_engine::pipeline::{
     RunRequest, Verdict, VerdictKind,
 };
 use continual_engine::pipeline::{Failure, Skip, SkippedBy, SkippingEntry};
+use continual_engine::testing::FakeExecution;
 use continual_engine::testing::FakeToolRunner;
 use continual_engine::testing::{FakeReport, Reported};
 use continual_engine::workspace::{
@@ -204,12 +205,21 @@ impl Stage {
         let Some(jobs) = NonZeroUsize::new(jobs) else {
             panic!("a driver is built for one job or more");
         };
+        self.drive_in(FakeExecution::default().with_cpus(jobs), asked)
+    }
+
+    /// Starts driving like [`Stage::drive`], with a driver built with `execution`.
+    fn drive_in<'stage>(
+        &'stage self,
+        execution: FakeExecution,
+        asked: &'stage [&'stage str],
+    ) -> Driving<'stage> {
         let turns = Box::pin(async move {
             let request = RunRequest {
                 workspace: &self.workspace,
                 asked,
             };
-            let driver = RunDriver::new(&self.tools, &self.report, jobs);
+            let driver = RunDriver::new(&self.tools, &self.report, &execution);
             driver.drive(request, self.stop_request()).await
         });
         let mut driving = Driving { turns, ended: None };
@@ -437,6 +447,31 @@ fn the_job_limit_of_the_configuration_comes_before_the_one_the_driver_was_built_
     let stage = ci_and_docs_with_jobs(Some(2));
     let _driving = stage.drive_with_jobs(1, &["ci", "docs"]);
     assert_eq!(stage.tools.running(), ["fmt", "spellcheck"]);
+}
+
+/// An execution on a machine with two CPUs.
+fn execution_with_two_cpus() -> FakeExecution {
+    let Some(cpus) = NonZeroUsize::new(2) else {
+        panic!("two is one or more");
+    };
+    FakeExecution::default().with_cpus(cpus)
+}
+
+#[test]
+fn a_workspace_that_sets_no_jobs_runs_as_many_entries_at_once_as_the_execution_has_cpus() {
+    let stage = ci_and_docs_with_jobs(None);
+    let mut driving = stage.drive_in(execution_with_two_cpus(), &["ci", "docs"]);
+    assert_eq!(stage.tools.running(), ["fmt", "spellcheck"]);
+    stage.pass(["fmt"]);
+    driving.turn();
+    assert_eq!(stage.tools.running(), ["spellcheck", "clippy"]);
+}
+
+#[test]
+fn the_jobs_of_a_workspace_come_before_the_number_of_cpus_of_the_execution() {
+    let stage = ci_and_docs_with_jobs(Some(1));
+    let _driving = stage.drive_in(execution_with_two_cpus(), &["ci", "docs"]);
+    assert_eq!(stage.tools.running(), ["fmt"]);
 }
 
 #[test]

@@ -5,6 +5,7 @@
 //! and never reads the clock, the environment or a random source. Reading
 //! `continual.toml` and launching tools live in adapters.
 
+pub mod execution;
 pub mod pipeline;
 #[cfg(feature = "testing")]
 pub mod testing;

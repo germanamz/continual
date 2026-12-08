@@ -34,8 +34,8 @@ fixes for PR comments.
   `vocabulary` is the one so far.
 - `crates/continual/`: the CLI binary. `main.rs` is the composition root, `cli.rs` the driving
   adapter.
-- `crates/adapters/<name>/`: adapter crates, bridges among them. `terminal` and `process` are
-  the ones so far.
+- `crates/adapters/<name>/`: adapter crates, bridges among them. `terminal`, `process` and
+  `context` are the ones so far.
 - `xtask/`: the checks behind `cargo xtask`.
 - A core's behaviour tests go through its public API in its own `tests/` directory.
 

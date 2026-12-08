@@ -7,6 +7,7 @@ use core::num::NonZeroUsize;
 use core::pin::{Pin, pin};
 use core::task::{Context, Poll};
 
+use crate::execution::Execution;
 use crate::workspace::{StepKind, Workspace};
 
 use super::Run;
@@ -23,23 +24,23 @@ use super::verdict::Verdict;
 pub struct RunDriver<'ports> {
     tools: &'ports dyn ToolRunner,
     report: &'ports dyn Report,
-    default_job_limit: NonZeroUsize,
+    execution: &'ports dyn Execution,
 }
 
 impl<'ports> RunDriver<'ports> {
     /// A driver that runs commands through `tools` and shows each run to `report`.
-    /// `default_job_limit` is how many entries it runs at once in a workspace whose
-    /// configuration sets no `jobs`.
+    /// It asks `execution` for the number of CPUs, which is how many entries it runs
+    /// at once in a workspace whose configuration sets no `jobs`.
     #[must_use]
     pub fn new(
         tools: &'ports dyn ToolRunner,
         report: &'ports dyn Report,
-        default_job_limit: NonZeroUsize,
+        execution: &'ports dyn Execution,
     ) -> Self {
         Self {
             tools,
             report,
-            default_job_limit,
+            execution,
         }
     }
 
@@ -47,8 +48,8 @@ impl<'ports> RunDriver<'ports> {
     ///
     /// Each entry runs as one command of the tool runner: its step's command, in the
     /// directory of the workspace, with the step's timeout as its time limit. No more
-    /// entries run at once than the workspace's job limit, or the driver's own when
-    /// the workspace has none, and entries start in the run's order. How each
+    /// entries run at once than the workspace's job limit, or than the execution has
+    /// CPUs when the workspace has none, and entries start in the run's order. How each
     /// command ended is recorded as its entry's outcome, and the entries that makes
     /// ready start.
     ///
@@ -91,7 +92,7 @@ impl<'ports> RunDriver<'ports> {
             invocations,
             tools: self.tools,
             report: self.report,
-            job_limit: job_limit.unwrap_or(self.default_job_limit),
+            job_limit: job_limit.unwrap_or_else(|| self.execution.cpus()),
             running: Vec::new(),
             stop: Some(stop),
         };

@@ -37,23 +37,32 @@ context adapters into the engine core.
   [output and exit codes](../../../docs/pipeline.md#output-and-exit-codes), and the command
   line maps each kind to its code.
 - The use case is `RunDriver` (`crates/cores/engine/src/pipeline/drive.rs`). It is built
-  with `ToolRunner`, with `Report` and with the job limit of a workspace that sets no
-  `jobs`, the number of CPUs, and a workspace's `jobs` comes before that. `--jobs` has no
-  way in yet, and giving it one is this task's. `drive` takes the workspace, the pipelines
-  asked for and the request to stop, runs each step in the workspace's directory, and
-  shows the run to the report the driver was built with. The use case's tests build the
-  driver and call `drive` in one helper, `Stage::drive_with_jobs` in
-  `crates/cores/engine/tests/drive.rs`, and editing it is a guarded change (G5).
-- What an execution is given reaches the engine through `Execution`, which the
-  `continual-context` adapter answers
-  ([Pipeline: decisions](../../../docs/pipeline.md#decisions)).
-  [Create the execution context](create-the-execution-context.md) gives the port the
-  number of CPUs and builds the driver with the port in place of that number, and
-  [Check the pinned version](check-the-pinned-version.md) gives it the binary's version
-  and whether the execution is unpinned. The job limit `--jobs` asks for is one more
-  operation, and adding it is this task's, with building the adapter from the parsed
-  command line before the engine's use cases
-  ([composition root](../../../docs/pipeline.md#composition-root)).
+  with `ToolRunner`, with `Report` and with `Execution`, which it asks for the number of
+  CPUs when the workspace sets no `jobs`. `--jobs` has no way in yet, and giving it one
+  is this task's. `drive` takes the workspace, the pipelines asked for and the request to
+  stop, runs each step in the workspace's directory, and shows the run to the report the
+  driver was built with. The use case's tests build the driver and call `drive` in one
+  helper, `Stage::drive_in` in `crates/cores/engine/tests/drive.rs`, which takes the
+  `FakeExecution` a test builds. A test of `--jobs` gives its fake that value and edits
+  no helper.
+- What an execution is given reaches the engine through `Execution`
+  (`crates/cores/engine/src/execution.rs`), which the `continual-context` adapter answers
+  ([Pipeline: decisions](../../../docs/pipeline.md#decisions)). The port holds the number
+  of CPUs, and [Check the pinned version](check-the-pinned-version.md) gives it the
+  binary's version and whether the execution is unpinned. The job limit `--jobs` asks for
+  is one more operation, and adding it is this task's: to the contract suite first, then
+  to the fake, then to the adapter (T6). A command line need not ask for a limit, so the
+  operation answers with one or with none. A new value changes three places in existing
+  tests, each a guarded change (G5), so ask the contributor before the edit
+  ([Memory](../../../MEMORY.md)).
+- The adapter is `ExecutionContext` (`crates/adapters/context/src/lib.rs`), which takes
+  each value it answers with as an argument of `ExecutionContext::new` and reads none
+  itself. Building it from the parsed command line before the engine's use cases is this
+  task's ([composition root](../../../docs/pipeline.md#composition-root)).
+- `Execution` answers with one CPU or more and never fails, and the platform can fail
+  to say how many CPUs a machine has. What the composition root hands the execution
+  context then is open in
+  [Pipeline: open questions](../../../docs/pipeline.md#open-questions).
 - Whether the line that says a run is unpinned is the command line's own or comes from
   the use case that loads a workspace is open in
   [Pipeline: open questions](../../../docs/pipeline.md#open-questions), unless
