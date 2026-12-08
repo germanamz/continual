@@ -40,7 +40,15 @@ a step whose filtered files are empty, so a tool sees exactly the files the mome
 - The platform's command-line limit is a value of the execution
   ([Pipeline: decisions](../../../docs/pipeline.md#decisions)). It is one more operation
   of the engine's `Execution`, added to the contract suite first, then to the fake, then
-  to the `continual-context` adapter (T6).
+  to the `continual-context` adapter (T6). A new value changes three places in existing
+  tests, each a guarded change (G5), so ask the contributor before the edit
+  ([Memory](../../../MEMORY.md)).
+- The adapter takes each value it answers with as an argument of `ExecutionContext::new`
+  (`crates/adapters/context/src/lib.rs`). The limit is the fifth value the design names,
+  after the number of CPUs, the binary's version, whether the execution is unpinned and
+  the job limit the command line asks for, and a function takes four parameters at most
+  (Q8). How the context is built from five values is this task's to say, unless an
+  earlier one has.
 
 ## Behaviours to test
 

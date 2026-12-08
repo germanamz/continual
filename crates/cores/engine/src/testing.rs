@@ -3,9 +3,11 @@
 //! tests. Compiled only with the `testing` feature.
 
 mod config_source;
+mod execution;
 mod report;
 
 pub use config_source::{ContractRepository, FakeConfigSource, config_source_contract};
+pub use execution::{ContractValues, FakeExecution, execution_contract};
 pub use report::{FakeReport, Reported, Written, report_contract};
 
 use core::cell::{Cell, RefCell};

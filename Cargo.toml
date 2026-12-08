@@ -4,6 +4,7 @@ members = [
     "crates/cores/engine",
     "crates/cores/registry",
     "crates/libraries/vocabulary",
+    "crates/adapters/context",
     "crates/adapters/process",
     "crates/adapters/terminal",
     "crates/continual",

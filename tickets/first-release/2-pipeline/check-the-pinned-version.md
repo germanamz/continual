@@ -32,9 +32,16 @@ loads a workspace in [the engine core](../../../docs/pipeline.md#the-engine-core
   this task's. Six tests of `crates/cores/engine/tests/load.rs` build a loader with
   `WorkspaceLoader::new(&source)`, and editing them is a guarded change (G5), so ask the
   contributor before the edit.
-- `Execution` holds no version of the binary and no word on whether the execution is
-  unpinned. Both operations are this task's to add: to the contract suite first, then to
-  the fake, then to the `continual-context` adapter (T6).
+- `Execution` (`crates/cores/engine/src/execution.rs`) holds one operation, the number of
+  CPUs, and no version of the binary and no word on whether the execution is unpinned.
+  Both operations are this task's to add: to the contract suite first, then to the fake,
+  then to the `continual-context` adapter (T6). A new value changes three places in
+  existing tests, each a guarded change (G5), so ask the contributor before the edit:
+  the two that build the suite's `ContractValues` and the one that builds the adapter
+  ([Memory](../../../MEMORY.md)).
+- `FakeExecution` holds a value for every operation from the start, and a test changes
+  one with the method named for it, as `with_cpus` does. Which version a fake holds until
+  a test says otherwise is this task's to say, and such a fake is not unpinned.
 - How the pinned version reaches the engine is open in
   [Pipeline: open questions](../../../docs/pipeline.md#open-questions), and the
   contributor settles it before the check is built, so ask first. There are two ways. A

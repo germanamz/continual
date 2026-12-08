@@ -1,0 +1,18 @@
+[package]
+name = "continual-context"
+description = "Continual's execution context: answers what a core asks of the execution it is in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+continual-engine = { path = "../../cores/engine" }
+
+[dev-dependencies]
+continual-engine = { path = "../../cores/engine", features = ["testing"] }
+
+[lints]
+workspace = true

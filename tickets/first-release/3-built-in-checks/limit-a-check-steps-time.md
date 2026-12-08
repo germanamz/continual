@@ -27,9 +27,10 @@ crate is in [Workspace: planned crates](../../../docs/workspace.md#planned-crate
 
 ## Carried over
 
-- The `continual-context` adapter arrives with
-  [Create the execution context](../2-pipeline/create-the-execution-context.md), where it
-  answers the engine's `Execution`. This task adds `Timer` to it and creates no crate.
+- The `continual-context` adapter is there, in `crates/adapters/context`: its
+  `ExecutionContext` answers the engine's `Execution` with the values it is built with,
+  reads nothing itself and depends on the engine alone. This task adds `Timer` to the
+  crate and creates no crate.
 
 ## Behaviours to test
 

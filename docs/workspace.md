@@ -58,6 +58,13 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
   every command, it stops each running tool the same way and kills what is left 2
   seconds later ([Pipeline](pipeline.md#ports-and-adapters)). Nothing builds one yet but
   its tests.
+- The engine core declares the driven port `Execution` in its `execution` module: what
+  the execution Continual is in is given from outside the repository, each value an
+  operation of its own. So far it holds the number of CPUs, which `RunDriver` asks for as
+  the job limit of a workspace that sets no `jobs`. The execution context
+  `continual-context` exposes `ExecutionContext`, which implements the port with the
+  number of CPUs it is built with ([Pipeline](pipeline.md#ports-and-adapters)). Nothing
+  builds one yet but its tests.
 - The library crate `continual-vocabulary` exposes two plain records: `Location`, a file and
   a line, which prints as `file:line`, and `Located<T>`, a value with the place it is
   written. It also exposes one value object, `Name`, the name rule, with its error type
@@ -71,17 +78,18 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
 
 | Crate | Path | Role |
 | --- | --- | --- |
-| `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions and the pipelines of its `workspace` module, with the configuration input they are built from, the problems they are rejected with, the `ConfigSource` port that input is read through and the use case that loads a workspace through it, and the run of its `pipeline` module, with its outcomes and its verdict, the use case that drives it, the `ToolRunner` port it is driven through and the `Report` port it is shown through. No I/O and no technology dependencies. |
+| `continual-engine` | `crates/cores/engine/` | The engine core: so far the step definitions and the pipelines of its `workspace` module, with the configuration input they are built from, the problems they are rejected with, the `ConfigSource` port that input is read through and the use case that loads a workspace through it, and the run of its `pipeline` module, with its outcomes and its verdict, the use case that drives it, the `ToolRunner` port it is driven through and the `Report` port it is shown through, and the `Execution` port of its `execution` module. No I/O and no technology dependencies. |
 | `continual-registry` | `crates/cores/registry/` | The registry core: domain types and, as they arrive, driven-port traits. No I/O and no technology dependencies. |
 | `continual-vocabulary` | `crates/libraries/vocabulary/` | The library crate: the data several cores mean the same way, so far `Location`, `Located<T>` and `Name`. No I/O and no technology dependencies. |
 | `continual-terminal` | `crates/adapters/terminal/` | The terminal adapter: the engine's `Report` on two outputs, with the wording of what Continual prints itself. It depends on the engine and on no external crate. |
 | `continual-process` | `crates/adapters/process/` | The process adapter: the engine's `ToolRunner` on real programs, launched with `std::process`. Beside the engine it depends on the crates that stop a tool with every process it started: `rustix` on Unix, and `process-wrap` and `send_ctrlc` on Windows. Its `test-tool` feature builds `test-tool`, the program its tests run as a tool, with `ctrlc`. |
+| `continual-context` | `crates/adapters/context/` | The execution context: the engine's `Execution`, answered with the values the context is built with, so far the number of CPUs. It depends on the engine and on no external crate. |
 | `continual` | `crates/continual/` | The CLI binary. `main.rs` is the composition root and `cli.rs` the driving adapter, built on clap. |
 | `xtask` | `xtask/` | Repository tooling, the checks behind `cargo xtask` ([Checks](checks.md)). Product crates never depend on it. |
 
-Adapter crates live under `crates/adapters/<name>/`: `continual-terminal` and
-`continual-process` so far. A driven port and its adapter arrive with the first feature that
-needs them. The ports are listed in
+Adapter crates live under `crates/adapters/<name>/`: `continual-terminal`,
+`continual-process` and `continual-context` so far. A driven port and its adapter arrive
+with the first feature that needs them. The ports are listed in
 [Continual's cores](../CONVENTIONS.md#3-continuals-cores), and the design document of each
 area says what its ports ask.
 
@@ -89,8 +97,9 @@ A core that declares a port has a `testing` feature, which compiles its `testing
 the contract suite of each of its ports and the fake that stands in for the adapter (T6).
 The core's own tests enable the feature through a dev-dependency on the crate itself, and
 an adapter's tests enable it to run the suite against the adapter, as those of
-`continual-terminal` do for `Report` and those of `continual-process` for `ToolRunner`.
-The engine is the first core with one, for `ConfigSource`, `ToolRunner` and `Report`.
+`continual-terminal` do for `Report`, those of `continual-process` for `ToolRunner` and
+those of `continual-context` for `Execution`. The engine is the first core with one, for
+`ConfigSource`, `ToolRunner`, `Report` and `Execution`.
 
 `arch.toml` classifies every crate as core, library crate, composition root, adapter or
 tooling. It names `crates/cores` as the directory that holds the cores, so every crate under
@@ -113,9 +122,10 @@ holds one unit of logic and depends on no other core. Of the workspace's crates 
 only [library crates](#library-crates).
 The registry core is there already and holds `CheckName`, and so is the engine core, which
 holds the step definitions and the pipelines of its `workspace` module, with the
-`ConfigSource` port and the use case that loads a workspace through it, and, in its
-`pipeline` module, the run, the use case that drives it and the `ToolRunner` and `Report`
-ports. The rest of both and the other cores are planned.
+`ConfigSource` port and the use case that loads a workspace through it, in its
+`pipeline` module the run, the use case that drives it and the `ToolRunner` and `Report`
+ports, and in its `execution` module the `Execution` port. The rest of both and the other
+cores are planned.
 
 | Core | Path | Holds | Designed in |
 | --- | --- | --- | --- |
@@ -130,7 +140,8 @@ ports. The rest of both and the other cores are planned.
 
 A core that needs something from outside declares a driven port for it. These adapters answer
 the ports that talk to a technology. `continual-terminal` and `continual-process` are
-there already. The others are planned:
+there already, and so is `continual-context`, with the engine's `Execution` alone. The
+others are planned:
 
 | Crate | Path | Implements | Designed in |
 | --- | --- | --- | --- |
