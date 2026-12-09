@@ -57,6 +57,26 @@ or value at its line.
 - What a `run` that holds no word is, such as `run = ""`, is an open question in
   [Pipeline: open questions](../../../docs/pipeline.md#open-questions). The engine's `Command`
   needs a program, so this task settles with the contributor what the adapter does with one.
+  `split` hands back no token for it, and one empty word for `run = "''"`.
+- The tokenizer is `split` of `continual-shell-words`
+  (`crates/adapters/shell-words/src/lib.rs`), designed in
+  [Workspace: the tokenizer](../../../docs/workspace.md#the-tokenizer). It hands back each
+  token as a `Token`: a `TokenKind::Word` with the text a program receives, or a
+  `TokenKind::Operator`, which prints as it is written, and the position the token starts
+  at, in bytes from the start of the `run`. The wording of each problem is this adapter's.
+- A `run` is not split in two ways, and the behaviours below name one: beside
+  `SplitError::UnclosedQuote` there is `SplitError::TrailingBackslash`, for a backslash
+  outside quotes that ends the `run`. Each holds a position in the `run` and no line of
+  the file.
+- A line feed in a `run`, as a TOML string of several lines holds, is a character of a
+  word to the tokenizer. What it should be is open in
+  [Workspace: open questions](../../../docs/workspace.md#open-questions), and this task
+  settles with the contributor what the adapter does with one until then.
+- A word comes back without its quotes, so a quoted `'{files}'` and a bare `{files}` are
+  the same word. Whether the quoted one is a placeholder is open in
+  [Pipeline: open questions](../../../docs/pipeline.md#open-questions).
+- The tokenizer knows nine operators and no other, so the `>>` of `cargo test >> log` is
+  two `>`, and the problem names the first operator the `run` holds.
 - Which task gives the engine a step's `install` is open in the same section. This adapter is
   the first to read the key, and the engine's `StepInput` has no place for it yet.
 - `jobs` reaches the engine as the signed number the file holds, and the engine rejects one

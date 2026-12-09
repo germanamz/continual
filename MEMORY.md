@@ -72,7 +72,13 @@ a log of what a session did.
   context decided there, which the contributor was told as a list when the change was
   ready: the port answering with one CPU or more, the suite taking the values an
   execution was built with as one record, the fake holding one CPU from the start and
-  taking one value at a time, and the adapter taking each value as an argument. That the
+  taking one value at a time, and the adapter taking each value as an argument. And for
+  what the task that built the tokenizer decided in
+  [Workspace: the tokenizer](docs/workspace.md#the-tokenizer) and the decisions, which
+  the contributor was told as a list when the change was ready: a token's position as a
+  count of bytes, a backslash that ends the line as an error of its own, each operator
+  named for its characters and printing as written, and a line feed, `#`, a dollar sign
+  and a backtick as characters of a word. That the
   execution context is the planned
   `continual-context` adapter, which each core asks through a port of its own, and that
   it is built before the version check, is the contributor's own choice, and so is the

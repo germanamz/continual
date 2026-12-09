@@ -1,0 +1,12 @@
+[package]
+name = "continual-shell-words"
+description = "Continual's tokenizer: splits a command line into words and shell operators, minding quotes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

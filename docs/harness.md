@@ -156,7 +156,7 @@ gated action.
   run. It owns Claude Code's JSON as serde DTOs (M1) and maps each result to Claude Code's
   hook response and exit code (A2). It splits a shell command into segments of words and
   variable assignments with the `shell-words` tokenizer
-  ([Workspace](workspace.md#planned-crates)), cutting at the operators it finds, so the gate
+  ([Workspace](workspace.md#the-tokenizer)), cutting at the operators it finds, so the gate
   classifies words and never parses shell syntax.
 - **Installer.** `continual install claude` lives in the same adapter. Writing hook entries
   into a settings file has no domain rule, so it adds no port (W1). It asks the engine, which
@@ -255,3 +255,22 @@ gated action.
   and `fmt-edited failed: exit code 1` on the other, and the design above names one
   buffer. One buffer given as both outputs holds every line in the order written
   ([Run agent events from Claude Code](../tickets/first-release/5-claude-code-mod/run-agent-events-from-claude-code.md)).
+- What the gate answers for a command the tokenizer does not split. Take an agent that
+  writes a file with a here-document: `cat <<EOF > notes.txt`, then the line `it's done`,
+  then `EOF`. The tokenizer knows no here-document: `<<` comes back as two `<`, and the body
+  is read as words, so its apostrophe is a quote that is never closed and the command is
+  not split ([Workspace](workspace.md#the-tokenizer)). A hook that cannot answer blocks the
+  command ([installing the mod](#installing-the-mod)), and by that rule an agent could run
+  no such command, though it is no gated action. Nothing says whether the adapter reads a
+  here-document's body, or what it answers for any other command that is not split
+  ([Answer Claude Code before each command](../tickets/first-release/5-claude-code-mod/answer-claude-code-gate-hooks.md)).
+- What the gate sees of a command inside double quotes or backticks. Take
+  `echo "$(git commit -m x)"`, for which a shell runs the commit. The tokenizer keeps every
+  character between double quotes in one word, so the adapter gets `echo` and one more
+  word, with no parenthesis to cut at. The same text between single quotes is one word
+  too, and there a shell runs nothing. A gated action is recognised in a subshell
+  ([the review gate](#the-review-gate)), quoted text that only looks like a command is not
+  split, and the two meet here. Backticks raise the same question outside quotes: a
+  backtick is a character of a word, so `` `git commit -m x` `` comes back as the words
+  `` `git ``, `commit`, `-m` and ``x` ``
+  ([Split subshells and variable assignments](../tickets/first-release/5-claude-code-mod/split-subshells-and-variable-assignments.md)).
