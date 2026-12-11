@@ -13,29 +13,49 @@ task can start when no open ticket blocks it or its story.
 
 | Kind | What it is | File | `points` |
 | --- | --- | --- | --- |
-| Task | One pull request, workable on its own, with no children | Named for its outcome in kebab case, in its story's folder | 1, 2 or 3 |
-| Story | Work of 5 points or more, split into tasks that name it with `parent` | `story.md` in a folder named for its area, numbered in build order inside its epic | none; its size is the sum of its tasks |
-| Epic | A milestone whose children are stories, ordered with `order` | `epic.md` in a folder named for the milestone | none |
+| Task | One pull request, workable on its own, with no children | `<number>-<slug>.md` in its story's folder | 1, 2 or 3 |
+| Story | Work of 5 points or more, split into tasks that name it with `parent` | `<number>-<slug>.md` in a folder named for its area, the folder numbered in build order inside its epic | none; its size is the sum of its tasks |
+| Epic | A milestone whose children are stories, ordered with `order` | `epic.md` in a folder named for the milestone, with no number | none |
 
 ```text
 tickets/
 ├── README.md
-├── <task>.md                     a task outside any epic
+├── 098-let-a-step-name-the-exit-codes-that-do-not-fail-it.md    a task outside any epic
 └── first-release/
-    ├── epic.md                   Self-host Continual on its first release
+    ├── epic.md                                                  the epic
     ├── 0-cores/
     ├── 1-library-crates/
     ├── 2-pipeline/
-    │   ├── story.md              Run a repository's steps from continual.toml
-    │   ├── validate-step-definitions.md
+    │   ├── 012-run-a-repositorys-steps-from-continual-toml.md   the story
+    │   ├── 013-validate-step-definitions.md                     its tasks
     │   └── …
     ├── 3-built-in-checks/
     └── …
 ```
 
-A story's number matches its `order`. When the order changes, rename the folders with
-`tusk node move`, which rewrites the `parent` and `blocks` edges that name them; relative links
-in the documents and tickets are fixed by hand.
+## Numbers
+
+Every task and story has a number that no other ticket has, and its file is
+`<number>-<slug>.md`. The slug names the ticket's outcome in kebab case, and a story's is its
+title. The number is three digits, from one counter for all of `tickets/` whatever the folder,
+so a ticket is found by searching for its number and named without its path. An epic has no
+number.
+
+A new ticket takes the number after the highest one in use, which this prints:
+
+```sh
+ls -R tickets | grep -E '^[0-9]{3}-' | sort | tail -1
+```
+
+A ticket keeps its number when it is completed, when its slug is reworded and when it moves
+to another folder. A gap that a dropped ticket leaves is not filled. When two pull requests
+take the same number, the one that merges second takes the next. A number says which ticket
+is meant and nothing of when it is built: `order` and `blocks` hold the build order.
+
+The number on a story's folder is a different one: it matches the story's `order`. When the
+order changes, rename the folders by moving their tickets with `tusk node move`, which rewrites
+the `parent` and `blocks` edges that name them; relative links in the documents and tickets
+are fixed by hand.
 
 ## Points
 
@@ -60,9 +80,9 @@ title: Check comments in any language
 status: pending
 priority: medium
 points: 2
-parent: tickets/first-release/3-built-in-checks/story
+parent: tickets/first-release/3-built-in-checks/030-run-the-built-in-checks-in-continual
 blocks:
-  - tickets/first-release/3-built-in-checks/run-check-steps
+  - tickets/first-release/3-built-in-checks/038-run-check-steps
 ---
 
 # Check comments in any language

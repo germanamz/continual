@@ -37,7 +37,7 @@ Step, required entry, pipeline, event, package, check and tool mean what the
 
 ### `continual.toml`
 
-> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
+> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/012-run-a-repositorys-steps-from-continual-toml.md)
 
 A repository with one package needs only the root configuration. Steps say what runs;
 pipelines say which steps run, in what order:
@@ -143,7 +143,7 @@ alone, before any of these.
 
 ### Commands
 
-> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
+> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/012-run-a-repositorys-steps-from-continual-toml.md)
 
 A tool step's `run` is split into words the way a shell splits them, but no shell runs it.
 Single quotes, double quotes and a backslash keep text together as a POSIX shell reads
@@ -175,12 +175,12 @@ executed or not. A file that may not be executed therefore hides a program of th
 further along the `PATH`, where a shell would pass over it: the step could not run, and the
 reason names the file.
 
-> Planned: [Say which program a file on the PATH hides](../tickets/say-which-program-a-file-on-the-path-hides.md)
+> Planned: [Say which program a file on the PATH hides](../tickets/099-say-which-program-a-file-on-the-path-hides.md)
 
 The reason then names the next file of that name further along the `PATH` too, when there
 is one, so a developer sees which program the first file hides.
 
-> Planned: [Let a step name the exit codes that do not fail it](../tickets/let-a-step-name-the-exit-codes-that-do-not-fail-it.md)
+> Planned: [Let a step name the exit codes that do not fail it](../tickets/098-let-a-step-name-the-exit-codes-that-do-not-fail-it.md)
 
 A tool passes when it exits with code 0 and fails when it exits with any other. Some tools
 exit with another code for what a repository does not count as a failure, as `grep` exits
@@ -191,7 +191,7 @@ fails the step as before, and the failure is reported with that code.
 
 ### Timeouts
 
-> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
+> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/012-run-a-repositorys-steps-from-continual-toml.md)
 
 A hung step must never hold up an agent's turn or a CI job until something outside Continual
 gives up, so every step runs with a time limit, a tool step and a check step alike.
@@ -227,7 +227,7 @@ gives up, so every step runs with a time limit, a tool step and a check step ali
 
 ### Placeholders
 
-> Planned: [Run steps on git and agent events](../tickets/first-release/4-events/story.md)
+> Planned: [Run steps on git and agent events](../tickets/first-release/4-events/065-run-steps-on-git-and-agent-events.md)
 
 A placeholder is a whole word in `run`. Continual expands it before the tool starts:
 
@@ -270,7 +270,7 @@ needs one.
 
 ### Pipelines
 
-> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
+> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/012-run-a-repositorys-steps-from-continual-toml.md)
 
 `continual run <pipeline>...` runs the named pipelines, each after the pipelines it depends
 on. A pipeline is in a run once, however often the command names it or other pipelines depend
@@ -310,7 +310,7 @@ steps on a shorter path.
 
 ### Output and exit codes
 
-> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
+> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/012-run-a-repositorys-steps-from-continual-toml.md)
 
 Continual passes each tool's output through as the tool writes it and judges the tool by its
 exit code alone. It never parses, buffers or reinterprets a tool's output, and thresholds such
@@ -399,7 +399,7 @@ their own incremental state, such as cargo's `target/` or `tsc --incremental`.
 
 ### Packages
 
-> Planned: [Run steps across a repository's packages](../tickets/first-release/6-packages/story.md)
+> Planned: [Run steps across a repository's packages](../tickets/first-release/6-packages/082-run-steps-across-a-repositorys-packages.md)
 
 In a monorepo, the root configuration lists the packages, and each package directory holds a
 package configuration that extends the root:
@@ -481,7 +481,7 @@ other packages run first either way.
 
 ### Events
 
-> Planned: [Run steps on git and agent events](../tickets/first-release/4-events/story.md)
+> Planned: [Run steps on git and agent events](../tickets/first-release/4-events/065-run-steps-on-git-and-agent-events.md)
 
 An event is a moment at which a repository wants some pipelines to run. `[events]` maps each
 one to its pipelines:
@@ -533,7 +533,7 @@ appears under its new name.
 
 ### The engine core
 
-> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
+> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/012-run-a-repositorys-steps-from-continual-toml.md)
 
 The pipeline's decisions are code in the engine core, `continual-engine`, one of Continual's
 cores ([Workspace](workspace.md#planned-crates)), in feature modules:
@@ -574,7 +574,7 @@ cores ([Workspace](workspace.md#planned-crates)), in feature modules:
   wrong. Either way the run cannot start. The second prints as one line for each problem,
   in the order below.
 
-  > Planned: [Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md)
+  > Planned: [Check the pinned version](../tickets/first-release/2-pipeline/026-check-the-pinned-version.md)
 
   The use case is built with `Execution` too, and it checks the version the configuration
   pins before it builds the workspace. It asks the execution for the version of the binary
@@ -695,7 +695,7 @@ outcome when its future ends and starts what that makes ready, until nothing is 
 ready. Each path from a pipeline's starting entry to its last one therefore advances on
 its own. Entries whose futures end together are recorded in the order they started.
 
-> Planned: [Run pipelines from the command line](../tickets/first-release/2-pipeline/run-pipelines-from-the-command-line.md)
+> Planned: [Run pipelines from the command line](../tickets/first-release/2-pipeline/028-run-pipelines-from-the-command-line.md)
 
 The job limit that `--jobs` asks for is the execution's too. The use case asks `Execution`
 for it, and it comes before the workspace's `jobs`.
@@ -716,7 +716,7 @@ failures and their reasons. A run that the use case does not drive, one that can
 planned or that holds a check step, is not reported: the use case answers with an error
 and tells the report nothing.
 
-> Planned: [Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md)
+> Planned: [Run check steps](../tickets/first-release/3-built-in-checks/038-run-check-steps.md)
 
 A check entry is one future too, which comes from `CheckRunner`, and it holds up neither
 the lines and outcomes of the tools running beside it nor a request to stop. The engine
@@ -726,7 +726,7 @@ another when it reported findings, so its failed outcome holds a code like a too
 needs no outcome of its own. Until then the use case refuses a run that holds a check step
 before anything runs, with an error that names each such entry.
 
-> Planned: [Limit a check step's time](../tickets/first-release/3-built-in-checks/limit-a-check-steps-time.md)
+> Planned: [Limit a check step's time](../tickets/first-release/3-built-in-checks/048-limit-a-check-steps-time.md)
 
 A check entry's future is raced against its step's time limit, a future the `Timer` port
 hands over: when the limit ends first, the use case drops the entry's future and records
@@ -756,9 +756,9 @@ bridge:
 
 ### Ports and adapters
 
-> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
+> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/012-run-a-repositorys-steps-from-continual-toml.md)
 
-> Planned: [Run steps on git and agent events](../tickets/first-release/4-events/story.md)
+> Planned: [Run steps on git and agent events](../tickets/first-release/4-events/065-run-steps-on-git-and-agent-events.md)
 
 | Port | What the engine asks | Adapter |
 | --- | --- | --- |
@@ -903,7 +903,7 @@ bridge:
   crate's tests enable, so no build of Continual holds it. A `test-tool` that is to be
   asked to stop hears the request through `ctrlc`, a dependency of that feature alone.
 
-  > Planned: [Stop a run on Ctrl-C](../tickets/first-release/2-pipeline/stop-a-run-on-ctrl-c.md)
+  > Planned: [Stop a run on Ctrl-C](../tickets/first-release/2-pipeline/029-stop-a-run-on-ctrl-c.md)
 
   The composition root turns Ctrl-C, and a signal that tells Continual to stop, into the
   request to stop every running command.
@@ -926,9 +926,9 @@ bridge:
 
 ### Composition root
 
-> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
+> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/012-run-a-repositorys-steps-from-continual-toml.md)
 
-> Planned: [Run steps on git and agent events](../tickets/first-release/4-events/story.md)
+> Planned: [Run steps on git and agent events](../tickets/first-release/4-events/065-run-steps-on-git-and-agent-events.md)
 
 `crates/continual/src/main.rs` reads the current directory, the CPU count, the platform's
 command-line limit and the binary's version and builds the adapters and the cores, each after
@@ -1309,7 +1309,7 @@ on that runtime, and maps the verdict to the exit code (A2).
   it splits `run`. The tokenizer hands back no token for such a `run`, nor for one of
   blanks alone. For a `run` of empty quotes, `run = "''"`, it hands back one word, which is
   empty: a program without a name
-  ([Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)).
+  ([Read continual.toml](../tickets/first-release/2-pipeline/027-read-continual-toml.md)).
 - Whether a quoted placeholder is a placeholder. Take a step whose `run` is
   `rustfmt --check '{files}'`. The tokenizer hands a word over as the text a program
   receives, without its quotes, so the last word is `{files}`, the same as when it is
@@ -1318,7 +1318,7 @@ on that runtime, and maps the verdict to the exit code (A2).
   ([placeholders](#placeholders)), and nothing says whether a quoted one is replaced or
   reaches the tool as the text `{files}`. A token holds the position its word starts at,
   so the adapter can see the quote in the `run` it split
-  ([Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)).
+  ([Read continual.toml](../tickets/first-release/2-pipeline/027-read-continual-toml.md)).
 - How what the configuration adapter rejects reaches the engine. `ConfigSource` fails in
   one way so far, when it finds no configuration. An unknown key, a value of the wrong
   type, a timeout that is no duration, and an unclosed quote, a backslash that ends the
@@ -1330,8 +1330,8 @@ on that runtime, and maps the verdict to the exit code (A2).
   the version as far as it was read beside what was rejected, or the source could be
   asked for the version first, in an operation of its own. The contributor settles how
   the version reaches the engine before the version check is built
-  ([Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md),
-  [Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md)).
+  ([Read continual.toml](../tickets/first-release/2-pipeline/027-read-continual-toml.md),
+  [Check the pinned version](../tickets/first-release/2-pipeline/026-check-the-pinned-version.md)).
 - What a configuration that pins no version loads as. Take a `continual.toml` that holds
   `[steps]` and `[pipelines]` and no `[continual] version`. The problems an invalid
   configuration is reported with name no missing version
@@ -1339,39 +1339,39 @@ on that runtime, and maps the verdict to the exit code (A2).
   passes vacuously ([VISION](../VISION.md#checks)), and by that it does not load. Until
   this is settled the pin is optional in the engine, and such a configuration loads with
   any binary
-  ([Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md),
-  [Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)).
+  ([Check the pinned version](../tickets/first-release/2-pipeline/026-check-the-pinned-version.md),
+  [Read continual.toml](../tickets/first-release/2-pipeline/027-read-continual-toml.md)).
 - What a pin that is no version is. Take `version = "latest"`, or `version = "^0.3"`.
   Compared as text with the binary's version, such a pin matches no binary, and the
   mismatch gives `cargo install continual --locked --version latest`, a command that
   installs nothing. Nothing says whether a pin must be one whole version, or who rejects
   one that is not, the configuration adapter or the engine
-  ([Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md),
-  [Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)).
+  ([Check the pinned version](../tickets/first-release/2-pipeline/026-check-the-pinned-version.md),
+  [Read continual.toml](../tickets/first-release/2-pipeline/027-read-continual-toml.md)).
 - How an unpinned load says so. `--unpinned` skips the version check and says so on the
   first line Continual prints ([`continual.toml`](#continualtoml)). The use case that
   loads a workspace answers with the workspace or with why there is none, and neither
   says that the pinned version was not checked. The command line knows the flag too, so
   the line could be its own, with nothing from the use case
-  ([Check the pinned version](../tickets/first-release/2-pipeline/check-the-pinned-version.md),
-  [Run pipelines from the command line](../tickets/first-release/2-pipeline/run-pipelines-from-the-command-line.md)).
+  ([Check the pinned version](../tickets/first-release/2-pipeline/026-check-the-pinned-version.md),
+  [Run pipelines from the command line](../tickets/first-release/2-pipeline/028-run-pipelines-from-the-command-line.md)).
 - What the number of CPUs is on a machine that does not say. Take a platform on which the
   standard library's count of the CPUs fails, as it does where the count is not supported
   or may not be read. `Execution` answers with one CPU or more, and no operation of it
   fails, so the composition root hands the execution context a number all the same.
   Nothing says which: one CPU, which runs one entry at a time wherever a workspace sets
   no `jobs`, or no run at all, with the reason
-  ([Run pipelines from the command line](../tickets/first-release/2-pipeline/run-pipelines-from-the-command-line.md)).
+  ([Run pipelines from the command line](../tickets/first-release/2-pipeline/028-run-pipelines-from-the-command-line.md)).
 - Whether the run's inputs reach the engine through `Execution`. The base revision, the
   commit range, the pull request's title and body, and `--ci` with its labels are what
   the command line says of an execution, as `--unpinned` is. They are a record of the
   engine's that every check step carries to `CheckRunner`
   ([the engine core](#the-engine-core)), and nothing says how that record reaches the use
   case that drives a run
-  ([Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md)).
+  ([Run check steps](../tickets/first-release/3-built-in-checks/038-run-check-steps.md)).
 - Which task gives the engine a step's `install`. The step definitions hold `run`, `checks`
   and `timeout`, and no ticket of the
-  [pipeline story](../tickets/first-release/2-pipeline/story.md) lists `install` among the
+  [pipeline story](../tickets/first-release/2-pipeline/012-run-a-repositorys-steps-from-continual-toml.md) lists `install` among the
   behaviours it adds to the engine. The outcome of a missing program names the program and
   holds no `install`, so a report cannot print the command yet.
 - Whether a line Continual prints itself also ends a line a tool left unended on the other
@@ -1382,33 +1382,33 @@ on that runtime, and maps the verdict to the exit code (A2).
   `twofmt failed: exit code 3`. Ending the line on standard output adds a line feed to an
   output that is otherwise the tool's own, and starting the reason with a line feed puts
   an empty line on standard error wherever the two outputs go apart
-  ([Run pipelines from the command line](../tickets/first-release/2-pipeline/run-pipelines-from-the-command-line.md)).
+  ([Run pipelines from the command line](../tickets/first-release/2-pipeline/028-run-pipelines-from-the-command-line.md)).
 - Which code a check step that reports findings ends with, and what one that could not
   run ends with. A check step runs inside Continual and exits with no code of its own, and
   it ends as a tool does all the same ([the engine core](#the-engine-core))
-  ([Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md)).
+  ([Run check steps](../tickets/first-release/3-built-in-checks/038-run-check-steps.md)).
 - How a step names the exit codes that do not fail it ([commands](#commands)): the name of
   the key, whether it lists every code the step passes with or only those besides 0, and
   what a check step that writes it is
-  ([Let a step name the exit codes that do not fail it](../tickets/let-a-step-name-the-exit-codes-that-do-not-fail-it.md)).
+  ([Let a step name the exit codes that do not fail it](../tickets/098-let-a-step-name-the-exit-codes-that-do-not-fail-it.md)).
 - Who judges a tool's exit code once a step can name such codes. The tool runner judges
   it so far, 0 as passed and any other as failed. It could go on judging, given the
   step's codes with each command as it is given the time limit. Or it could hand the code
   over for the engine to judge against the step, which changes what a tool's future ends
   with
-  ([Let a step name the exit codes that do not fail it](../tickets/let-a-step-name-the-exit-codes-that-do-not-fail-it.md)).
+  ([Let a step name the exit codes that do not fail it](../tickets/098-let-a-step-name-the-exit-codes-that-do-not-fail-it.md)).
 - Whether a step that passed with another code than 0 is reported, and how
-  ([Let a step name the exit codes that do not fail it](../tickets/let-a-step-name-the-exit-codes-that-do-not-fail-it.md)).
+  ([Let a step name the exit codes that do not fail it](../tickets/098-let-a-step-name-the-exit-codes-that-do-not-fail-it.md)).
 - How a check step's finding lines reach `Report`, and on which output. `Report` passes
   through lines that a tool wrote to one of its two streams, and a finding line has no
-  stream ([Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md)).
+  stream ([Run check steps](../tickets/first-release/3-built-in-checks/038-run-check-steps.md)).
 - What a request to stop that reaches no process means. On Windows the request is
   `CTRL_BREAK`, which goes through Continual's console, so a Continual that was started
   without one, as a harness can start a hook, asks no tool. The adapter does not tell a
   request that was heard from one that was not: the tool gets its 10 seconds, or the 2
   of an interrupt, and is killed then, having had no chance to clean up. It could kill
   at once when it knows that nobody was asked, or ask another way
-  ([Stop a run on Ctrl-C](../tickets/first-release/2-pipeline/stop-a-run-on-ctrl-c.md)).
+  ([Stop a run on Ctrl-C](../tickets/first-release/2-pipeline/029-stop-a-run-on-ctrl-c.md)).
 - Whether one `depends_on` may name the same entry, or the same pipeline, twice, as in
   `depends_on = ["fmt", "fmt"]`. The workspace accepts it and keeps both items as written,
   and a run counts such a dependency once.

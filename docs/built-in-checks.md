@@ -1,6 +1,6 @@
 # Built-in checks
 
-> Planned: [Run the built-in checks in Continual](../tickets/first-release/3-built-in-checks/story.md)
+> Planned: [Run the built-in checks in Continual](../tickets/first-release/3-built-in-checks/030-run-the-built-in-checks-in-continual.md)
 
 Continual's own checks, for the rules that existing tools do not cover: comments,
 architecture, the guard and commit messages ([rules](../VISION.md#rules)). A repository runs
@@ -149,7 +149,7 @@ units = ["xtask"]
 - `forbidden_imports` lists import paths that the layer's source files must not use.
 - A unit may depend on itself, to enable test features.
 
-> Planned: [Forbid interfaces in a layer](../tickets/first-release/3-built-in-checks/forbid-interfaces-in-a-layer.md)
+> Planned: [Forbid interfaces in a layer](../tickets/first-release/3-built-in-checks/041-forbid-interfaces-in-a-layer.md)
 
 A layer with `interfaces = false` declares no [interface](#concepts) in its source files, and
 each one it declares is a finding at its line. Without the key, or with `interfaces = true`,
@@ -484,8 +484,8 @@ built-in checks.
   range or a pull request's title is in no file. A type of the library crate changes only by
   adding (H8), so the first task that declares `Finding` settles its shape with the
   contributor before it does:
-  [Run checks through a registry](../tickets/first-release/3-built-in-checks/run-checks-through-a-registry.md)
-  or [Check comments in Continual](../tickets/first-release/3-built-in-checks/check-comments-in-continual.md).
+  [Run checks through a registry](../tickets/first-release/3-built-in-checks/034-run-checks-through-a-registry.md)
+  or [Check comments in Continual](../tickets/first-release/3-built-in-checks/031-check-comments-in-continual.md).
 - What this repository's `tooling` and `composition-roots` layers say. `cargo xtask arch`
   reports a tooling crate only for depending on an adapter, so `xtask` may depend on a
   library crate, a core or a composition root, and it reports a composition root that
@@ -493,5 +493,5 @@ built-in checks.
   `may_depend_on`, which forbids all three, and leave `composition-roots` without
   `independent`, which allows the last. `xtask` depends on no workspace crate and there is
   one composition root, so both checks pass on this repository today.
-  [Read Rust crates and their dependencies](../tickets/first-release/3-built-in-checks/read-rust-crates-and-their-dependencies.md)
+  [Read Rust crates and their dependencies](../tickets/first-release/3-built-in-checks/050-read-rust-crates-and-their-dependencies.md)
   meets it, since it holds the settings to the fixtures of `cargo xtask arch`.

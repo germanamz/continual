@@ -103,7 +103,7 @@ This document describes how the checks work and why they are built this way.
   but `workspace = true`, and every new `#[expect]` attribute. Adding a test is never
   reported. A source file it cannot parse is reported, not skipped.
 
-  > Planned: [Guard the impl blocks of test code](../tickets/guard-the-impl-blocks-of-test-code.md)
+  > Planned: [Guard the impl blocks of test code](../tickets/100-guard-the-impl-blocks-of-test-code.md)
 
   In those files and modules the guard also reports what an `impl` block holds: a method,
   an associated constant or an associated type that is changed, deleted or renamed. Take a
@@ -220,7 +220,7 @@ check, and `pre-push` runs `cargo xtask ci`.
 
 ### Self-hosting
 
-> Planned: [Check Continual with a pinned release](../tickets/first-release/8-self-hosting/story.md)
+> Planned: [Check Continual with a pinned release](../tickets/first-release/8-self-hosting/092-check-continual-with-a-pinned-release.md)
 
 Continual checks its own repository. A root `continual.toml` declares the steps that
 `cargo xtask ci` runs today and a `ci` pipeline that runs them in the same order, every entry
@@ -333,4 +333,4 @@ Continual is built.
   it, and a change to it is no finding. Telling it by its macro's name fails once a file
   invokes one macro twice, and telling it by its place takes an invocation added above it
   for a change
-  ([Guard the impl blocks of test code](../tickets/guard-the-impl-blocks-of-test-code.md)).
+  ([Guard the impl blocks of test code](../tickets/100-guard-the-impl-blocks-of-test-code.md)).

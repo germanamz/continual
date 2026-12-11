@@ -18,9 +18,10 @@ in `docs/README.md`, and the ticket template and Tusk calls in `tickets/README.m
   row in `docs/README.md` (K3).
 - Mark a designed but unbuilt part with `> Planned: [<ticket title>](../tickets/<path>.md)`.
   Remove the marker in the PR that builds it (K4).
-- A ticket lives under `tickets/`, created with `status: pending`: a task in its story's folder,
-  a story as `story.md` in a numbered area folder inside its epic's folder, an epic as
-  `epic.md`. Children name their parent in `parent`; `blocks` orders them (K5).
+- A ticket lives under `tickets/`, created with `status: pending`. A task or a story is
+  `<number>-<slug>.md`, its number the one after the highest in `tickets/`: a task in its
+  story's folder, a story in a numbered area folder inside its epic's folder. An epic is
+  `epic.md`, with no number. Children name their parent in `parent`; `blocks` orders them (K5).
 - Estimate in Fibonacci points. A task is 1, 2 or 3 points, one PR, workable on its own from
   what is merged. Work of 5 or more is a story with no points of its own, split into tasks;
   an epic groups stories (K9).

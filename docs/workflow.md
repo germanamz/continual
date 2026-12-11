@@ -55,6 +55,9 @@ Work that is dropped loses its ticket and its planned markers in the same change
   are. The pull request that completes the last one completes its parent too.
 - A child ticket names its parent with `parent`, and `blocks` orders tickets that depend on
   each other. Tusk refuses cycles in both.
+- Every task and story has a number of its own at the start of its file name. A new one takes
+  the number after the highest in `tickets/`, and a ticket keeps its number for good. An epic
+  has none.
 - Every ticket with no children is a task with `points` of 1, 2 or 3. Work estimated at 5 or
   more becomes a story, split into tasks, and carries no points itself; its size is the sum of
   its tasks. Each task is workable on its own, as K9 defines it. `tickets/README.md` gives a
@@ -123,10 +126,11 @@ cannot finish without is a stop-and-report instead (G7).
 
 Tickets are markdown files with Tusk frontmatter (`type: ticket`, `title`, `status`,
 `points` on a task, and optionally `priority`, `order`, `parent` and `blocks`). Each epic has a
-folder holding `epic.md` and one numbered folder per story, which holds `story.md` and the
-story's tasks, so the folders show the work as the `parent` edges arrange it.
-`tickets/README.md` holds the layout, the template and the Tusk calls that create and move
-them. A ticket links to the design-document sections that hold
+folder holding `epic.md` and one numbered folder per story, which holds the story and its
+tasks, so the folders show the work as the `parent` edges arrange it. Every task and story is
+a file named `<number>-<slug>.md`, its number taken from one counter for all of `tickets/`.
+`tickets/README.md` holds the layout, the numbering, the template and the Tusk calls that
+create and move them. A ticket links to the design-document sections that hold
 its design and does not repeat them.
 
 ### Agent rules
@@ -162,7 +166,7 @@ without blocking.
   tracked Rust or TOML files have uncommitted changes. A second stop in the same turn goes
   through, so the agent can stop and report a failure.
 
-> Planned: [Check Continual with a pinned release](../tickets/first-release/8-self-hosting/story.md)
+> Planned: [Check Continual with a pinned release](../tickets/first-release/8-self-hosting/092-check-continual-with-a-pinned-release.md)
 
 These scripts are replaced by Continual's own [harness mod](harness.md), installed with
 `continual install claude` and configured in `continual.toml`, once a pinned release holds
@@ -219,6 +223,13 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   and numbered rather than named for the outcome, so paths stay short. Rejected: one flat
   folder, which hides the hierarchy among dozens of files; and folders named for each parent's
   full outcome, which makes long paths.
+- **One number for each task and story, in its file name.** A number from a single counter
+  picks out one ticket whatever folder holds it, so a ticket is found by searching for three
+  digits and named in a conversation or a commit without its path. The number never changes
+  and says nothing of build order, which stays in `order` and `blocks`. An epic has none: a
+  milestone's folder already finds its `epic.md`. Rejected: `story.md` in every story's
+  folder, which gave every story the same file name; and the number on the story's folder,
+  which takes the place of its build order.
 - **Tasks of at most 3 points, each workable on its own.** Each task adds one tested slice of
   the hexagon, such as a core rule, a port with its fake or an adapter, on top of what is
   merged, so every later change builds on code that already meets the definition of done. More
@@ -252,3 +263,12 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
 - **The generated Tusk mod is not committed.** Every Tusk upgrade rewrites it, and each
   contributor runs `tusk claude install` anyway to approve the MCP server.
 - **`tusk doctor` is not in CI**, since CI would need Tusk and Ollama installed.
+
+## Open questions
+
+- Whether a tool checks the ticket numbers. Two pull requests can each add a ticket with the
+  next number under different slugs, such as `101-read-the-lock-file.md` and
+  `101-report-a-missing-tool.md`: the files do not conflict, so both merge and two tickets
+  share a number. Nothing reports that, or a task or story with no number, since a Tusk rule
+  judges one ticket at a time and its path patterns cannot ask for digits. Until a check
+  exists, review catches both, and the ticket that merges second takes the next number.

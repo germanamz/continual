@@ -1,6 +1,6 @@
 # Harness
 
-> Planned: [Hold the review gate in the Claude Code mod](../tickets/first-release/5-claude-code-mod/story.md)
+> Planned: [Hold the review gate in the Claude Code mod](../tickets/first-release/5-claude-code-mod/074-hold-the-review-gate-in-the-claude-code-mod.md)
 
 How Continual plugs into an agent harness: Claude Code, the only harness planned. The harness
 mod formats
@@ -254,7 +254,7 @@ gated action.
   prints a diff to its standard output and exits with code 1: the diff is on one output
   and `fmt-edited failed: exit code 1` on the other, and the design above names one
   buffer. One buffer given as both outputs holds every line in the order written
-  ([Run agent events from Claude Code](../tickets/first-release/5-claude-code-mod/run-agent-events-from-claude-code.md)).
+  ([Run agent events from Claude Code](../tickets/first-release/5-claude-code-mod/079-run-agent-events-from-claude-code.md)).
 - What the gate answers for a command the tokenizer does not split. Take an agent that
   writes a file with a here-document: `cat <<EOF > notes.txt`, then the line `it's done`,
   then `EOF`. The tokenizer knows no here-document: `<<` comes back as two `<`, and the body
@@ -263,7 +263,7 @@ gated action.
   command ([installing the mod](#installing-the-mod)), and by that rule an agent could run
   no such command, though it is no gated action. Nothing says whether the adapter reads a
   here-document's body, or what it answers for any other command that is not split
-  ([Answer Claude Code before each command](../tickets/first-release/5-claude-code-mod/answer-claude-code-gate-hooks.md)).
+  ([Answer Claude Code before each command](../tickets/first-release/5-claude-code-mod/078-answer-claude-code-gate-hooks.md)).
 - What the gate sees of a command inside double quotes or backticks. Take
   `echo "$(git commit -m x)"`, for which a shell runs the commit. The tokenizer keeps every
   character between double quotes in one word, so the adapter gets `echo` and one more
@@ -273,4 +273,4 @@ gated action.
   split, and the two meet here. Backticks raise the same question outside quotes: a
   backtick is a character of a word, so `` `git commit -m x` `` comes back as the words
   `` `git ``, `commit`, `-m` and ``x` ``
-  ([Split subshells and variable assignments](../tickets/first-release/5-claude-code-mod/split-subshells-and-variable-assignments.md)).
+  ([Split subshells and variable assignments](../tickets/first-release/5-claude-code-mod/081-split-subshells-and-variable-assignments.md)).
