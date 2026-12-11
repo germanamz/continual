@@ -117,11 +117,11 @@ between adapters (none yet). `cargo xtask arch` enforces it
 
 ### Planned crates
 
-> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
+> Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/012-run-a-repositorys-steps-from-continual-toml.md)
 
-> Planned: [Run the built-in checks in Continual](../tickets/first-release/3-built-in-checks/story.md)
+> Planned: [Run the built-in checks in Continual](../tickets/first-release/3-built-in-checks/030-run-the-built-in-checks-in-continual.md)
 
-> Planned: [Hold the review gate in the Claude Code mod](../tickets/first-release/5-claude-code-mod/story.md)
+> Planned: [Hold the review gate in the Claude Code mod](../tickets/first-release/5-claude-code-mod/074-hold-the-review-gate-in-the-claude-code-mod.md)
 
 Continual's rules are split into cores. Each is a crate under `crates/cores/<name>/` that
 holds one unit of logic and depends on no other core. Of the workspace's crates it may use
@@ -215,16 +215,16 @@ letter`. The engine builds `StepName` and `PipelineName` on `Name` and the regis
 `CheckName` on it. Neither core re-exports `Name` or `NameError`, so each has one path
 ([open questions](#open-questions)).
 
-> Planned: [Run the built-in checks in Continual](../tickets/first-release/3-built-in-checks/story.md)
+> Planned: [Run the built-in checks in Continual](../tickets/first-release/3-built-in-checks/030-run-the-built-in-checks-in-continual.md)
 
-> Planned: [Hold the review gate in the Claude Code mod](../tickets/first-release/5-claude-code-mod/story.md)
+> Planned: [Hold the review gate in the Claude Code mod](../tickets/first-release/5-claude-code-mod/074-hold-the-review-gate-in-the-claude-code-mod.md)
 
 The rest of what the cores share arrives in the same crate:
 
 | It will hold | What it is | Arrives with |
 | --- | --- | --- |
-| `Finding` | One violation, as a location and a message, which prints as `path:line: message`. A plain record. | The first task that reports one: [Run checks through a registry](../tickets/first-release/3-built-in-checks/run-checks-through-a-registry.md) or [Check comments in Continual](../tickets/first-release/3-built-in-checks/check-comments-in-continual.md) |
-| Located values | A check entry's settings and the gate's sections of the configuration, as values that each carry their location, which nothing reads before the check or the gate they belong to. Plain records. | The first task that carries them: [Run check steps](../tickets/first-release/3-built-in-checks/run-check-steps.md), [Run checks through a registry](../tickets/first-release/3-built-in-checks/run-checks-through-a-registry.md) or [Join the gate to the engine](../tickets/first-release/5-claude-code-mod/join-the-gate-to-the-engine.md) |
+| `Finding` | One violation, as a location and a message, which prints as `path:line: message`. A plain record. | The first task that reports one: [Run checks through a registry](../tickets/first-release/3-built-in-checks/034-run-checks-through-a-registry.md) or [Check comments in Continual](../tickets/first-release/3-built-in-checks/031-check-comments-in-continual.md) |
+| Located values | A check entry's settings and the gate's sections of the configuration, as values that each carry their location, which nothing reads before the check or the gate they belong to. Plain records. | The first task that carries them: [Run check steps](../tickets/first-release/3-built-in-checks/038-run-check-steps.md), [Run checks through a registry](../tickets/first-release/3-built-in-checks/034-run-checks-through-a-registry.md) or [Join the gate to the engine](../tickets/first-release/5-claude-code-mod/077-join-the-gate-to-the-engine.md) |
 
 - **What it may hold** (H6). Plain data records, and value objects whose invariant is about
   the value alone, that two or more cores speak, in the code or in these documents. It
@@ -484,8 +484,8 @@ on the engine alone. Nothing says yet whether that is the rule for every
   library type: which path an adapter or a new test writes for the two records, whether
   their re-export goes once the engine's tests name the library crate, which is a guarded
   change, or whether a core re-exports `Finding` when it arrives. The tasks that meet it
-  next: [Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)
-  and [Run checks through a registry](../tickets/first-release/3-built-in-checks/run-checks-through-a-registry.md).
+  next: [Read continual.toml](../tickets/first-release/2-pipeline/027-read-continual-toml.md)
+  and [Run checks through a registry](../tickets/first-release/3-built-in-checks/034-run-checks-through-a-registry.md).
 - What a line feed in a command line is. The tokenizer separates words at spaces and tabs
   alone, so a line feed outside quotes is a character of a word like any other
   ([the tokenizer](#the-tokenizer)). Take a command that an agent sends as two lines,
@@ -498,5 +498,5 @@ on the engine alone. Nothing says yet whether that is the rule for every
   from the gate. A backslash before a line feed, which a shell reads as nothing so that
   two lines are one, and a carriage return before one need an answer with it. The tasks
   that meet it next:
-  [Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md) and
-  [Answer Claude Code before each command](../tickets/first-release/5-claude-code-mod/answer-claude-code-gate-hooks.md).
+  [Read continual.toml](../tickets/first-release/2-pipeline/027-read-continual-toml.md) and
+  [Answer Claude Code before each command](../tickets/first-release/5-claude-code-mod/078-answer-claude-code-gate-hooks.md).

@@ -62,7 +62,7 @@ A part that is designed but not built yet carries a planned marker where it is d
 first line of its section or paragraph:
 
 ```markdown
-> Planned: [Check comments in any language](../tickets/check-comments-in-any-language.md)
+> Planned: [Check comments in Continual](../tickets/first-release/3-built-in-checks/031-check-comments-in-continual.md)
 ```
 
 The pull request that builds the part removes the marker and completes the ticket. When the

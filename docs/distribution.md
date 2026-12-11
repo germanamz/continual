@@ -1,6 +1,6 @@
 # Distribution
 
-> Planned: [Publish Continual releases](../tickets/first-release/7-releases/story.md)
+> Planned: [Publish Continual releases](../tickets/first-release/7-releases/087-publish-continual-releases.md)
 
 How Continual reaches the people and agents using it: a single executable, installed with
 cargo, built from source or downloaded, and the releases that repositories pin in their
