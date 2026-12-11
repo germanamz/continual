@@ -65,6 +65,11 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
   `continual-context` exposes `ExecutionContext`, which implements the port with the
   number of CPUs it is built with ([Pipeline](pipeline.md#ports-and-adapters)). Nothing
   builds one yet but its tests.
+- The tokenizer `continual-shell-words` exposes `split`, which splits a command line into
+  its words and its shell operators, each with the position it starts at. Quotes and a
+  backslash keep text together as a POSIX shell reads them, and a quote that is never
+  closed or a backslash that ends the line is an error that says where it is
+  ([the tokenizer](#the-tokenizer)). Nothing calls it yet but its tests.
 - The library crate `continual-vocabulary` exposes two plain records: `Location`, a file and
   a line, which prints as `file:line`, and `Located<T>`, a value with the place it is
   written. It also exposes one value object, `Name`, the name rule, with its error type
@@ -84,12 +89,13 @@ finding and pipeline come from the [domain glossary](../CONVENTIONS.md#domain-gl
 | `continual-terminal` | `crates/adapters/terminal/` | The terminal adapter: the engine's `Report` on two outputs, with the wording of what Continual prints itself. It depends on the engine and on no external crate. |
 | `continual-process` | `crates/adapters/process/` | The process adapter: the engine's `ToolRunner` on real programs, launched with `std::process`. Beside the engine it depends on the crates that stop a tool with every process it started: `rustix` on Unix, and `process-wrap` and `send_ctrlc` on Windows. Its `test-tool` feature builds `test-tool`, the program its tests run as a tool, with `ctrlc`. |
 | `continual-context` | `crates/adapters/context/` | The execution context: the engine's `Execution`, answered with the values the context is built with, so far the number of CPUs. It depends on the engine and on no external crate. |
+| `continual-shell-words` | `crates/adapters/shell-words/` | The tokenizer: a command line as words and shell operators, minding quotes. It implements no port, and it depends on no workspace crate and on no external one. |
 | `continual` | `crates/continual/` | The CLI binary. `main.rs` is the composition root and `cli.rs` the driving adapter, built on clap. |
 | `xtask` | `xtask/` | Repository tooling, the checks behind `cargo xtask` ([Checks](checks.md)). Product crates never depend on it. |
 
 Adapter crates live under `crates/adapters/<name>/`: `continual-terminal`,
-`continual-process` and `continual-context` so far. A driven port and its adapter arrive
-with the first feature that needs them. The ports are listed in
+`continual-process`, `continual-context` and `continual-shell-words` so far. A driven port
+and its adapter arrive with the first feature that needs them. The ports are listed in
 [Continual's cores](../CONVENTIONS.md#3-continuals-cores), and the design document of each
 area says what its ports ask.
 
@@ -166,10 +172,11 @@ nothing else:
 | `continual-registry-rust-workspace-lints` | `crates/adapters/registry-rust-workspace-lints/` | The registry's `Check` | The `rust-workspace-lints` core | [Built-in checks](built-in-checks.md#bridges) |
 | `continual-gate-engine` | `crates/adapters/gate-engine/` | The gate's `GateRules` | The engine | [Harness](harness.md#design) |
 
-One crate under `crates/adapters/` implements no port. `continual-shell-words`, in
-`crates/adapters/shell-words/`, splits a command line into words and shell operators, minding
-quotes. The `toml-config` adapter splits a step's `run` with it, through a coupling declared
-in `arch.toml`, and the harness adapter splits the command an agent wants to run
+One crate under `crates/adapters/` implements no port, and it is there already.
+`continual-shell-words`, in `crates/adapters/shell-words/`, splits a command line into words
+and shell operators, minding quotes ([the tokenizer](#the-tokenizer)). The `toml-config`
+adapter splits a step's `run` with it, through a coupling declared in `arch.toml`, and the
+harness adapter splits the command an agent wants to run
 ([Pipeline](pipeline.md#commands), [Harness](harness.md#design)).
 
 `crates/continual` keeps the composition root and two driving adapters: `cli.rs` and
@@ -249,6 +256,36 @@ The rest of what the cores share arrives in the same crate:
 How the checks hold these rules is in [Checks](checks.md#library-crates), and how the crate
 is published in [Distribution](distribution.md#design).
 
+### The tokenizer
+
+`continual-shell-words` reads one command line and hands back its tokens in the order
+written: each word and each shell operator, with the position it starts at. Its one
+operation is `split`. It runs nothing and expands nothing, and only says how a POSIX shell
+cuts the line. What an operator means to a caller is the caller's.
+
+- **Words.** Spaces and tabs outside quotes separate words. A word is the text a program
+  receives, without the quotes and the backslashes that kept it together. Quoted and bare
+  text side by side are one word, so `--message='two words'` is the one word
+  `--message=two words`, and empty quotes are an empty word.
+- **Quotes and the backslash.** Single quotes keep every character between them as written,
+  a backslash included. Double quotes do too, but for the backslash: before a double quote,
+  a backslash, a dollar sign or a backtick it stands for that character, and before any
+  other it is kept with it. Outside quotes a backslash keeps the character after it,
+  whichever it is.
+- **Operators.** `&&`, `||`, `;`, `|`, `&`, `<`, `>`, `(` and `)` outside quotes are tokens
+  of their own, with or without blanks around them, and each prints as it is written.
+  Inside quotes or after a backslash they are characters of a word. The tokenizer knows no
+  other operator, so `>>` comes back as two `>`, and `2>&1` as the word `2`, a `>`, a `&`
+  and the word `1`.
+- **Positions.** A token's position is the number of bytes of the line before its first
+  character. A word that a quote or a backslash opens starts at that quote or backslash.
+- **Errors.** A quote that is never closed is an error that holds the position of the
+  quote, and a backslash outside quotes that ends the line is one that holds the position
+  of the backslash. A line that is not split hands over no token.
+- **Nothing else is special.** A dollar sign, a backtick, `#`, `*` and a line feed are
+  characters of a word like any other: the tokenizer expands nothing and reads no comment
+  ([open questions](#open-questions)).
+
 ### Repository layout
 
 ```text
@@ -275,7 +312,9 @@ tusk.toml                     the Tusk workspace manifest
 crates/cores/engine/          the engine core
 crates/cores/registry/        the registry core
 crates/libraries/vocabulary/  the vocabulary library crate
+crates/adapters/context/      the execution context
 crates/adapters/process/      the process adapter
+crates/adapters/shell-words/  the tokenizer
 crates/adapters/terminal/     the terminal adapter
 crates/continual/             the CLI binary
 xtask/                        the repository checks
@@ -412,6 +451,18 @@ configuration.
   the harness adapter would still need code of its own and an `&&` in a `run` would reach
   the tool as an argument; and the same splitting written in each adapter, which gives
   quotes two readers that can drift apart.
+- **A token's position counts bytes from the start of the line.** A caller points at a
+  token by cutting the line where the token starts, and a count of bytes cuts a line
+  without reading it again. A word that a quote or a backslash opens starts at that quote
+  or backslash, where the word is written, and not at the first character it holds.
+  Rejected: a count of characters, which reads as a column and cuts nothing until the line
+  is walked a second time; and a start with an end, which no caller asks for yet.
+- **A backslash that ends the line is an error.** Outside quotes a backslash keeps the
+  character after it, and at the end of the line there is none. POSIX leaves that case
+  open and shells differ: for `echo a\`, bash and dash print `a\`, and zsh prints `a`. So
+  the tokenizer says where the backslash is and splits nothing, as it does for a quote
+  that is never closed, and whoever wrote the line corrects it. Rejected: keeping the
+  backslash, and dropping it, each of which reads the line as only some shells do.
 - **clap with the derive feature**, since every future command needs argument parsing.
 - **Smoke tests run the built binary** through `env!("CARGO_BIN_EXE_continual")` and
   `std::process::Command`, so they need no extra test dependency.
@@ -435,3 +486,17 @@ on the engine alone. Nothing says yet whether that is the rule for every
   change, or whether a core re-exports `Finding` when it arrives. The tasks that meet it
   next: [Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)
   and [Run checks through a registry](../tickets/first-release/3-built-in-checks/run-checks-through-a-registry.md).
+- What a line feed in a command line is. The tokenizer separates words at spaces and tabs
+  alone, so a line feed outside quotes is a character of a word like any other
+  ([the tokenizer](#the-tokenizer)). Take a command that an agent sends as two lines,
+  `git add .` and then `git commit -m x`. A shell runs two commands. `split` hands back
+  `git`, `add`, one word that holds `.`, the line feed and `git`, and then `commit`, `-m`
+  and `x`: one command, in which the gate finds no commit. A `run` written as a TOML string
+  of several lines is read the same way. A line feed could be a token of its own, an
+  operator as `;` is, which the configuration adapter rejects and the harness adapter cuts
+  at. Or it could be a blank, which lets a `run` span lines and hides the second command
+  from the gate. A backslash before a line feed, which a shell reads as nothing so that
+  two lines are one, and a carriage return before one need an answer with it. The tasks
+  that meet it next:
+  [Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md) and
+  [Answer Claude Code before each command](../tickets/first-release/5-claude-code-mod/answer-claude-code-gate-hooks.md).

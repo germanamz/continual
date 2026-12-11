@@ -5,7 +5,7 @@ blocks: tickets/first-release/2-pipeline/read-continual-toml
 parent: tickets/first-release/2-pipeline/story
 points: 2
 priority: high
-status: pending
+status: completed
 ---
 
 # Split a command line into words

@@ -129,7 +129,8 @@ Crates by role:
   `arch.toml`. `crates/libraries/vocabulary` is the one so far.
 - `crates/continual`: the composition root, one per deployable.
 - `crates/adapters/<name>`: adapters, bridges among them. `crates/adapters/terminal`,
-  `crates/adapters/process` and `crates/adapters/context` are the ones so far.
+  `crates/adapters/process`, `crates/adapters/context` and `crates/adapters/shell-words`
+  are the ones so far.
 - `xtask`: repository tooling. Product crates never depend on it.
 
 ## 4. Rules

@@ -135,22 +135,27 @@ the name rule, a pipeline entry naming an unknown step, a step listed twice in o
 starting entry with `depends_on`, a later entry without it, an entry depending on one that is
 not above it, an unknown pipeline or package in a pipeline's `depends_on`, a cycle among
 pipelines (named in order), a step with both or neither of `run` and `checks`, an unclosed
-quote or a shell operator in a step's `run`, `batch` on a step whose `run` has no `{files}`,
-a timeout that is not a positive duration, and a `jobs` below 1. A name that breaks the name
-rule is reported at every line that writes it, where it is defined and wherever it is named.
-A version that does not match the binary is reported alone, before any of these.
+quote, a backslash that ends the line or a shell operator in a step's `run`, `batch` on a
+step whose `run` has no `{files}`, a timeout that is not a positive duration, and a `jobs`
+below 1. A name that breaks the name rule is reported at every line that writes it, where it
+is defined and wherever it is named. A version that does not match the binary is reported
+alone, before any of these.
 
 ### Commands
 
 > Planned: [Run a repository's steps from continual.toml](../tickets/first-release/2-pipeline/story.md)
 
-A tool step's `run` is split into words the way a shell splits them, with quotes grouping
-words, but no shell runs it. There are no pipes, redirections, `&&`, globbing or variable
-expansion, so the same step behaves the same on Linux, macOS and Windows. A step that needs a
-shell runs a script instead. A shell operator outside quotes, such as `&&`, `|` or `>`, is a
-configuration error that names it, so it never reaches the tool as an argument. The tool
-runs in the directory of the step's package, inherits Continual's environment and finds its
-standard input closed, so a tool that asks for input ends instead of waiting for an answer.
+A tool step's `run` is split into words the way a shell splits them, but no shell runs it.
+Single quotes, double quotes and a backslash keep text together as a POSIX shell reads
+them, so `--message 'two words'` is two words and not three
+([Workspace: the tokenizer](workspace.md#the-tokenizer)). A quote that is never closed and
+a backslash that ends the `run` are configuration errors. There are no pipes,
+redirections, `&&`, globbing or variable expansion, so the same step behaves the same on
+Linux, macOS and Windows. A step that needs a shell runs a script instead. A shell operator
+outside quotes, such as `&&`, `|` or `>`, is a configuration error that names it, so it
+never reaches the tool as an argument. The tool runs in the directory of the step's
+package, inherits Continual's environment and finds its standard input closed, so a tool
+that asks for input ends instead of waiting for an answer.
 
 The first word of `run` names the step's program. A program written without a directory,
 such as `cargo`, is looked for in the directories of the `PATH`, in order. Any other is a
@@ -829,7 +834,7 @@ bridge:
 - `toml-config` walks up from the directory it is given to the nearest `continual.toml`, and on
   to the root when that one is a package configuration. It owns the serde DTOs (M1, M4),
   rejects unknown keys and wrong types with their line numbers (V1), and splits `run` into
-  words with the `shell-words` tokenizer ([Workspace](workspace.md#planned-crates)), keeping
+  words with the `shell-words` tokenizer ([Workspace](workspace.md#the-tokenizer)), keeping
   placeholders as their own tokens and rejecting an operator. A check entry is the exception: the
   adapter reads its `check` name and passes the settings beside it on as located values,
   since only the check knows its own settings
@@ -1301,12 +1306,24 @@ on that runtime, and maps the verdict to the exit code (A2).
 - What a `run` that holds no word is, such as `run = ""`. The engine's configuration input
   holds a tool step's command as a program and its arguments, so a `run` without a program
   cannot reach the engine as a command, and the configuration adapter meets it first, when
-  it splits `run` ([Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)).
+  it splits `run`. The tokenizer hands back no token for such a `run`, nor for one of
+  blanks alone. For a `run` of empty quotes, `run = "''"`, it hands back one word, which is
+  empty: a program without a name
+  ([Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)).
+- Whether a quoted placeholder is a placeholder. Take a step whose `run` is
+  `rustfmt --check '{files}'`. The tokenizer hands a word over as the text a program
+  receives, without its quotes, so the last word is `{files}`, the same as when it is
+  written bare ([Workspace](workspace.md#the-tokenizer)). In a shell, quotes mean that the
+  text is meant as written. A placeholder is a whole word in `run`
+  ([placeholders](#placeholders)), and nothing says whether a quoted one is replaced or
+  reaches the tool as the text `{files}`. A token holds the position its word starts at,
+  so the adapter can see the quote in the `run` it split
+  ([Read continual.toml](../tickets/first-release/2-pipeline/read-continual-toml.md)).
 - How what the configuration adapter rejects reaches the engine. `ConfigSource` fails in
   one way so far, when it finds no configuration. An unknown key, a value of the wrong
-  type, a timeout that is no duration, an unclosed quote and a shell operator in a `run`
-  are the adapter's to report, each at its line ([`continual.toml`](#continualtoml)), and
-  so is a file it cannot read at all. The port's error has no place for them yet, and
+  type, a timeout that is no duration, and an unclosed quote, a backslash that ends the
+  line and a shell operator in a `run` are the adapter's to report, each at its line
+  ([`continual.toml`](#continualtoml)), and so is a file it cannot read at all. The port's error has no place for them yet, and
   neither has the error of the use case that loads a workspace. The pinned version adds
   to it: a binary of another version reports only the mismatch, so the version must reach
   the engine from a file whose other keys the adapter rejects. One answer could hold both,

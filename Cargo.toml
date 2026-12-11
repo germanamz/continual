@@ -6,6 +6,7 @@ members = [
     "crates/libraries/vocabulary",
     "crates/adapters/context",
     "crates/adapters/process",
+    "crates/adapters/shell-words",
     "crates/adapters/terminal",
     "crates/continual",
     "xtask",
