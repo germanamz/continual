@@ -414,15 +414,19 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   permission mode, and a form the settings do not name, such as `git -C <dir> commit`, is
   left to the session's permission mode. The hook never answers `allow`, for the reason the
   mod never does ([Harness](harness.md#decisions)).
-- **A branch takes `main` by a merge.** Rejected: a rebase and a force push, which needs an
-  exception to the block on force pushes and rewrites a branch under review.
+- **A branch takes `main` by a merge.** A pull request's commits are checked from the tip
+  of `main` as it stands at each push, so a branch that took `main` is checked on its own
+  commits and on the merge commit, and the commits `main` gained are not read again.
+  Rejected: a rebase and a force push, which needs an exception to the block on force
+  pushes and rewrites a branch under review.
 - **The merge commit's message is written like any other.** `committed` holds a merge commit
   to the conventional style once it allows one, so git's own message, "Merge branch 'main'
   into …", does not pass, and R3 has no second form to tell apart. It costs the "Update
-  branch" button of GitHub, which writes git's message: a branch takes `main` from its
-  worktree. `committed` does not tell which branch a merge commit merged, so review holds
-  it to `main`. Squash merging and the linear history `main` requires keep a merge commit
-  out of `main` either way.
+  branch" button of GitHub, which writes git's message: its commit fails the check and
+  cannot be taken out of the branch without a force push, so a branch takes `main` from its
+  worktree and the button is best turned off. `committed` does not tell which branch a
+  merge commit merged, so review holds it to `main`. Squash merging and the linear history
+  `main` requires keep a merge commit out of `main` either way.
 - **`git stash` is blocked, not advised against.** The gate lives in hooks so that it holds
   when an agent forgets the rule, and the cost of forgetting this one is another session's
   work. The block covers the forms that only read the stash, `git stash list` and
@@ -430,7 +434,11 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   hook reads the command's text alone, so it does not see a stash that another command
   makes, such as a merge with `--autostash`: when the changes it put away do not go back
   cleanly, git leaves a copy in the shared stash. No session can pop it from there, and
-  dropping it is left to the contributor.
+  dropping it is left to the contributor. The hook also cuts a command at each `;`, `&`,
+  `|` and parenthesis without reading quotes, as it does for every block, so a quoted text
+  that holds `git stash` right after one of them is blocked though no stash runs, such as
+  `git commit -m "docs: (git stash) is blocked"`. A wrong block stops no session: the
+  agent reads the reason and passes the message as a file.
 - **What sessions hand on lives in the vault, in one short note.** Each task gets a session of
   its own, so what a session learned has to outlive it in a file that every contributor and
   every agent reads, and the digest delivers that file at the start of each session.

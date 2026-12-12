@@ -41,7 +41,11 @@ holds the review gate, all configured in `continual.toml`
   ([Harness: blocked commands](../../../docs/harness.md#blocked-commands)), so
   `words = ["git", "stash"]` would miss both. The hook's message for `git stash` says what
   to do instead, leave unfinished work in the worktree and commit before taking `main`,
-  which a blocked command's `reason` has to hold.
+  which a blocked command's `reason` has to hold. The shell hook cuts a command at each
+  separator without reading quotes, so it blocks
+  `git commit -m "docs: (git stash) is blocked"`, which runs no stash. The mod's tokenizer
+  minds quotes ([Workspace: the tokenizer](../../../docs/workspace.md#the-tokenizer)), so
+  the mod lets that command through.
 
 ## Behaviours to test
 

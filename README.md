@@ -60,10 +60,11 @@ Recommended repository settings, for a contributor with admin access:
 - Branch protection on `main` requiring these checks: `lint`, `test (ubuntu-latest)`,
   `test (macos-latest)`, `test (windows-latest)`, `coverage` and `mutants` from CI, and `guard`
   and `commits` from PR checks.
-- A pull-request branch that has fallen behind takes `main` by a merge commit whose message
-  follows the commit rules, such as `chore: merge main`. Leave GitHub's "Update branch" button
-  alone: its merge writes a message of its own, "Merge branch 'main' into …", which fails the
-  `commits` check, and its rebase rewrites the branch.
+- "Always suggest updating pull request branches" turned off. The "Update branch" button it
+  shows writes a merge commit named "Merge branch 'main' into …", which fails the `commits`
+  check and cannot be taken out of the branch again, and its rebase rewrites the branch. A
+  branch that has fallen behind takes `main` from a checkout, by a merge commit whose message
+  follows the commit rules, such as `git merge origin/main -m "chore: merge main"`.
 
 ## License
 
