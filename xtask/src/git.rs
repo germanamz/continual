@@ -5,6 +5,40 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// The variables that tell git which repository to act on, in place of the one it would
+/// find from its working directory. `git rev-parse --local-env-vars` prints them.
+const REPOSITORY_VARIABLES: [&str; 15] = [
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+];
+
+/// A git command that acts on the repository at `root`, whatever git's own environment
+/// names. Git sets `GIT_DIR` for everything a hook starts in a linked worktree, and a
+/// command that inherited it would read and write that repository, not the one at
+/// `root`.
+#[must_use]
+pub fn command(root: &Path) -> Command {
+    let mut command = Command::new("git");
+    command.arg("-C").arg(root);
+    for variable in REPOSITORY_VARIABLES {
+        command.env_remove(variable);
+    }
+    command
+}
+
 /// Lists the `.rs` files under `root` that git tracks or would track: committed,
 /// staged and untracked files, but not ignored ones. Paths are relative to `root`.
 ///
@@ -13,9 +47,7 @@ use std::process::Command;
 /// Fails when git cannot be started or reports an error, for example because `root`
 /// is not inside a repository.
 pub fn rust_files(root: &Path) -> io::Result<Vec<PathBuf>> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let output = command(root)
         .args([
             "ls-files",
             "-z",
@@ -82,9 +114,7 @@ impl fmt::Display for GitError {
 impl std::error::Error for GitError {}
 
 fn run(root: &Path, args: &[&str]) -> Result<String, GitError> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let output = command(root)
         .args(args)
         .output()
         .map_err(|error| GitError(format!("cannot run git: {error}")))?;
@@ -157,9 +187,7 @@ pub fn changed_files(root: &Path, base: &str) -> Result<Vec<ChangedFile>, GitErr
 ///
 /// Fails only when git cannot be started.
 pub fn file_at(root: &Path, rev: &str, path: &str) -> Result<Option<String>, GitError> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let output = command(root)
         .args(["show", &format!("{rev}:{path}")])
         .output()
         .map_err(|error| GitError(format!("cannot run git: {error}")))?;
@@ -201,9 +229,7 @@ pub fn diff_including_untracked(root: &Path, base: &str) -> Result<String, GitEr
     let mut diff = run(root, &[&["diff"][..], &DIFF_FLAGS, &[base, "--"]].concat())?;
     let untracked = run(root, &["ls-files", "-z", "--others", "--exclude-standard"])?;
     for path in untracked.split('\0').filter(|path| !path.is_empty()) {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(root)
+        let output = command(root)
             .arg("diff")
             .args(DIFF_FLAGS)
             .args(["--no-index", "--", "/dev/null", path])

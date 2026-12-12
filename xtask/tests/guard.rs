@@ -336,9 +336,7 @@ fn findings_carry_the_path_and_line() {
 }
 
 fn git(dir: &Path, args: &[&str]) -> Output {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    let output = xtask::git::command(dir)
         .args([
             "-c",
             "user.name=Test",
