@@ -153,7 +153,8 @@ and says what was seen.
 - A session that is working runs on with nobody attached: one worked for 72 minutes. One
   that has finished its turn was still running 90 minutes later with nobody attached,
   where the documentation has it stopped after about an hour. The session list was read
-  every 20 seconds meanwhile.
+  every 20 seconds meanwhile, so another was left unread: it was still running 94 minutes
+  after it finished, the last 73 with nothing reading the list.
 - A session is resumed with `claude stop <id>` and then
   `claude --resume <session id> --bg "<what its pull request needs>"`, or by a reply from
   the list that `claude agents` shows. After the stop, the resumed session keeps its id,

@@ -572,8 +572,8 @@ contributor answered in review is rewritten there as what was asked and what was
   script scheduled outside Claude Code, which is machinery no current use needs.
 - **A session is stopped before it is resumed.** Take a task session that finished its turn
   an hour and a half ago. Its process still runs: Claude Code's documentation has it stop
-  such a session after about an hour, and in a trial one was still running after 90
-  minutes. Resumed as it is, Claude Code starts a copy of it under another id, and the
+  such a session after about an hour, and in a trial two were still running after 90
+  minutes, one of them with nothing reading the session list. Resumed as it is, Claude Code starts a copy of it under another id, and the
   copy holds the conversation and works in the main checkout, on the main checkout's
   branch. Stopped first, the same command wakes the session itself, in its worktree.
   Stopping a session that is already stopped changes nothing, so the stop always comes
