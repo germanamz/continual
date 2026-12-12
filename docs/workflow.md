@@ -9,8 +9,7 @@ The rules are in [CONVENTIONS.md](../CONVENTIONS.md): the design-document and ti
 ## Concepts
 
 - **Contributor**: anyone working on Continual, with or without an agent. A contributor working
-  with an agent reviews its changes, decides when to commit, push or open a pull request, and
-  approves guarded changes.
+  with an agent reviews its pull requests, merges them, and approves guarded changes.
 - **Design document**: a living document in `docs/` that describes one area of Continual as a
   whole, both what is built and what is planned.
 - **Ticket**: one unit of planned work, a Tusk `ticket` node in `tickets/`.
@@ -20,8 +19,6 @@ The rules are in [CONVENTIONS.md](../CONVENTIONS.md): the design-document and ti
 - **Epic**: a parent ticket whose children are stories, making one milestone.
 - **Planned marker**: the line `> Planned: [<ticket title>](../tickets/<path>.md)` placed where
   a design document describes something not built yet.
-- **Wave**: the stretch after a contributor approves a commit or push, in which later commits
-  and pushes run without asking until the contributor's next message.
 
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 
@@ -43,14 +40,13 @@ The rules are in [CONVENTIONS.md](../CONVENTIONS.md): the design-document and ti
    created as `pending`. Both are reviewed like any other change, before or together with the
    work.
 2. **Work.** The ticket goes to `active`. The agent names the placement step, writes the
-   failing test first, and keeps the diff within the layers it named.
-3. **Ready.** `cargo xtask ci` passes. The agent says in one line that the change is ready and
-   stops (the review gate).
-4. **Pull request.** On the contributor's instruction, the change is committed, pushed and
-   opened as a pull request. By then the design documents describe the change, the markers it
-   fulfils are gone, its tickets are `completed`, any work left for later is a new ticket
-   listed under "Follow-ups", and what came up while building is in the tickets that will meet
-   it or under the documents' open questions (K10).
+   failing test first, keeps the diff within the layers it named, and commits as it works.
+3. **Pull request.** `cargo xtask ci` passes. The agent pushes its commits and opens a pull
+   request without asking, says so in one line with its link, and stops (the review gate). By
+   then the design documents describe the change, the markers it fulfils are gone, its tickets
+   are `completed`, any work left for later is a new ticket listed under "Follow-ups", and
+   what came up while building is in the tickets that will meet it or under the documents'
+   open questions (K10). The contributor reviews the pull request and merges it.
 
 Work that is dropped loses its ticket and its planned markers in the same change.
 
@@ -82,28 +78,24 @@ Work that is dropped loses its ticket and its planned markers in the same change
 
 The full rule is R1. In practice:
 
-- When a change is ready, the agent says so in one line and stops. It never pastes diffs or
-  file contents into chat. The contributor reviews in their editor, and their comments arrive
-  as ordinary messages, or on the pull request once it exists. Comments are not approval.
-- Claude Code asks the contributor before every pull-request creation or merge and before the
-  first commit or push after each of their messages, whatever form the command takes. Approving
-  that commit or push opens a wave. Inside a wave, pull requests still ask and bypasses are
-  still blocked.
+- The review happens on the pull request, and it is the only gate. A commit is a record of
+  the work and a version to go back to, not a gate: an agent commits as it works, and pushes,
+  opens a pull request and pushes fixes to it, all without asking, in every session. When the
+  pull request is open, the agent says so in one line with its link, and stops. It never
+  pastes diffs or file contents into chat.
+- Review comments are not approval: the agent addresses them, pushes, says so in one line,
+  and stops again.
+- Only the contributor merges, and only the contributor adds the guard approval label. Claude
+  Code asks the contributor before a merge, whatever form the command takes: `gh pr merge`,
+  or a `gh api` call that merges a pull request or arms its merge for later.
+- A guard finding does not stop the agent. It lists each finding in the pull request, and
+  the guard's check in CI fails until the contributor adds the label.
 - These commands are always blocked: `--no-verify` on a commit or a push, `-n` on a commit,
   changes to `core.hooksPath`, `LEFTHOOK=0` or `LEFTHOOK_EXCLUDE`, `lefthook uninstall`, force
   pushes, and any command naming the guard approval label.
 
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 
-The review moves to the pull request. An agent commits, pushes, opens a pull request and
-pushes fixes to it without asking, in every session. When the pull request is open, the
-agent says so in one line with its link, and stops. Review comments are still not approval:
-the agent addresses them, pushes, says so in one line, and stops again.
-
-- Only the contributor merges, and only the contributor adds the guard approval label. Claude
-  Code asks before a merge.
-- A guard finding does not stop the agent. It lists each finding in the pull request, and
-  the guard's check in CI fails until the contributor adds the label.
 - `git stash` is always blocked. All the worktrees of a repository share one stash, so one
   session could take the changes another put away.
 - A branch is brought up to date by merging `main` into it. Force pushes stay blocked.
@@ -268,15 +260,16 @@ its design and does not repeat them.
 
 ### Claude Code settings and hooks
 
-`.claude/settings.json` asks before `gh pr create` and `gh pr merge` and runs four hooks. They
-need `jq`. Without it, the Bash guard blocks every command, and the edit and stop hooks warn
-without blocking.
+`.claude/settings.json` allows the plain forms of `git add`, `git commit`, `git push` and
+`gh pr create`, so they run without a prompt in every permission mode, asks before
+`gh pr merge`, and runs three hooks. They need `jq`. Without it, the Bash guard blocks every
+command, and the edit and stop hooks warn without blocking.
 
-- `guard-bash.sh` (before every Bash command) blocks the bypasses listed above and asks for the
-  review gate's approvals. If the hook itself fails, the command is blocked.
-- `review-wave.sh` (after Bash commands, and on each contributor message) opens a wave when an
-  approved commit or push has run, and closes it on the contributor's next message. The wave
-  is a file under `$TMPDIR/continual-review-wave/`, one per session.
+- `guard-bash.sh` (before every Bash command) blocks the bypasses listed above and asks
+  before a merge. It raises no objection to a commit, a push or a pull-request creation,
+  whatever form the command takes, and leaves them to Claude Code's permission rules. It
+  keeps nothing between one command and the next. If the hook itself fails, the command is
+  blocked.
 - `after-edit.sh` (after Edit and Write) formats an edited Rust file and runs the comments
   check on it.
 - `stop-checks.sh` (when the agent stops) runs fmt, clippy, comments, arch and nextest once if
@@ -287,15 +280,13 @@ without blocking.
 
 These scripts are replaced by Continual's own [harness mod](harness.md), installed with
 `continual install claude` and configured in `continual.toml`, once a pinned release holds
-the review gate. The mod keeps no state between hook calls, so waves end with the scripts:
-every commit and push then asks ([Harness](harness.md#the-review-gate)).
+the review gate. This repository's `continual.toml` lists only `merge` under the gate's
+`ask`, so the mod asks before a merge alone, as the scripts do
+([Harness](harness.md#the-review-gate)).
 
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 
-With the review on the pull request, `guard-bash.sh` no longer asks before a commit, a push
-or a pull-request creation. It asks before a merge and blocks `git stash` with the other
-bypasses, and `review-wave.sh` goes with the waves. The mod that replaces the scripts then
-asks before a merge alone.
+`guard-bash.sh` blocks `git stash` with the other bypasses.
 
 ### Task sessions and the lead
 
@@ -393,7 +384,39 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   parent open until every marker that names it is gone, which leaves a story open on the work
   of other stories.
 - **The review gate lives in hooks as well as in prose**, so it holds when an agent forgets the
-  rule. Waves keep it to one question per contributor message.
+  rule.
+- **The review happens on the pull request, in every session.** Several agents cannot each
+  wait at a prompt for one contributor, and a pull request is something whole to review: the
+  change, its evidence and its questions in one place. Rejected: keeping the prompts for the
+  sessions a contributor watches, which gives one hook two behaviours and the rules two
+  texts.
+- **A commit is a record, not a gate.** With the review on the pull request, a commit keeps
+  a record of the work and a version to go back to, and nothing holds an agent at one. This
+  is on purpose: an agent that is not stopped at each commit iterates faster and more
+  effectively towards a task's goal, by following the rules. So the order of a branch's
+  commits is not checked (D7). Rejected: asking that a branch's commits show the failing
+  test before the code that passes it, which makes each commit something to be held to
+  again.
+- **The hook asks before what merges a pull request, and before nothing else that `gh api`
+  writes.** Take three calls an agent can make through `gh api`: one that answers a review
+  comment, one that opens a pull request, and one that merges one. The first two do what
+  `gh pr comment` and `gh pr create` do with no question, so only the third asks. In a command
+  that runs `gh api`, the hook looks through the whole text for a pull request's merge path,
+  or for the name of a mutation that merges a pull request, turns on its automatic merge or
+  adds it to the merge queue. It does not read the method, so a call that only asks whether
+  a pull request is merged asks too. Rejected: asking for every write to a repository's
+  pulls but the comments, which asks for opening and editing a pull request and still misses
+  a merge through GraphQL, whose text names no pulls; looking for the names word by word, which
+  misses a mutation with variables, since the hook cuts a command at each parenthesis and the
+  name lands in a piece that `gh` does not start; and looking for them in every command,
+  which stops a session at a prompt for a commit message or a search that only names one.
+  The hook reads the command's text alone, so it does not see a query read from a file or a
+  path that a command substitution puts together.
+- **The hook answers nothing for a commit, a push or a pull-request creation, and the
+  settings allow their plain forms.** An allowed plain form runs without a prompt in every
+  permission mode, and a form the settings do not name, such as `git -C <dir> commit`, is
+  left to the session's permission mode. The hook never answers `allow`, for the reason the
+  mod never does ([Harness](harness.md#decisions)).
 - **What sessions hand on lives in the vault, in one short note.** Each task gets a session of
   its own, so what a session learned has to outlive it in a file that every contributor and
   every agent reads, and the digest delivers that file at the start of each session.
@@ -413,11 +436,6 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
 
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 
-- **The review happens on the pull request, in every session.** Several agents cannot each
-  wait at a prompt for one contributor, and a pull request is something whole to review: the
-  change, its evidence and its questions in one place. Rejected: keeping the prompts for the
-  sessions a contributor watches, which gives one hook two behaviours and the rules two
-  texts.
 - **One background session for each task, started by a lead.** Such a session is a session
   like any other: it reads the rules and runs the hooks from its own worktree, and it
   outlives the lead. Rejected: subagents of the lead, which do not run the stop checks or

@@ -21,6 +21,14 @@ The planned paragraph in
 [Workflow: Claude Code settings and hooks](../../../docs/workflow.md#claude-code-settings-and-hooks)
 and [Harness](../../../docs/harness.md).
 
+## Carried over
+
+- The behaviours to test below still name the waves and a prompt for every commit, push and
+  pull request. The waves are gone and the shell hook asks before a merge alone
+  ([Workflow: the review gate](../../../docs/workflow.md#the-review-gate)), so this
+  repository's `continual.toml` lists only `merge` under the gate's `ask`, and the behaviours
+  the mod must keep are those the `xtask` hook tests check now.
+
 ## Behaviours to test
 
 - The behaviours the `xtask` hook tests check today hold with the mod, apart from waves:

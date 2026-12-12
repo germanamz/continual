@@ -10,16 +10,16 @@ there. The research behind them is the clean-hexagon doc, "Clean ports and adapt
 
 ## Review gate
 
-IMPORTANT: when a change is ready, say so in one line and stop. Do not paste diffs or file
-contents into chat. Review comments, from the contributor's editor or on the PR, are not
-approval: address them, say so in one line, and stop again. Commit, push or open a PR only on a
-direct instruction from the contributor that names that step. Silence, questions and praise are
-not instructions, and "commit" does not cover pushing. This applies to every commit, including
-fixes for PR comments.
+IMPORTANT: the review of the pull request is the only gate. Commit as you work: a commit is a
+record and a version to go back to, not a gate. When a change is ready, push and open a PR
+without asking, say so in one line with its link, and stop. Do not paste diffs or file
+contents into chat. Review comments are not approval: address them, push the fixes, say so
+in one line, and stop again. Only the contributor merges a PR or adds the guard approval
+label. A `cargo xtask guard` finding does not stop the work: list each one in the PR.
 
 ## Commands
 
-- `cargo xtask ci`: every check, in CI order. Run it before saying a change is ready.
+- `cargo xtask ci`: every check, in CI order. Run it before opening a pull request.
 - `cargo xtask mutants`: mutation-test the code changed since `origin/main`.
 - `cargo nextest run --workspace`: the tests.
 - `cargo xtask comments [paths]`, `cargo xtask arch`, `cargo xtask guard`: single checks.
@@ -105,7 +105,6 @@ fixes for PR comments.
 
 - a technology change seems to need core or port changes;
 - a test conflicts with the requirement, or a fix needs an existing test changed;
-- `cargo xtask guard` reports findings;
 - a check fails because of a problem outside the change;
 - a new driven port has no external actor, or it is unclear which actor or which core owns a
   rule;
@@ -121,4 +120,4 @@ fixes for PR comments.
 ## Definition of done
 
 `cargo xtask ci` passes, `cargo xtask mutants` reports no missed mutants, any `cargo xtask guard`
-findings are reported to the contributor, and the PR template's checklist holds.
+findings are listed in the pull request, and the PR template's checklist holds.
