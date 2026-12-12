@@ -21,6 +21,11 @@ The full rules are in `CONVENTIONS.md`.
 - Helpers outside `#[test]` functions may use `expect` under a crate-level
   `#![expect(clippy::expect_used, reason = "…")]`.
 - Show every new test failing once before it passes (T12).
-- Never delete, rename, ignore or edit an existing test, or change an expected value, without the
-  contributor's approval (G5). `cargo xtask guard` reports such changes; in CI a contributor
-  approves them with the `guard-approved` label.
+- Never delete, rename, ignore or weaken an existing test, or change an expected value (G5).
+  A test that would have to expect something else is the contributor's question, and a
+  blocker when it conflicts with the requirement: it ends in a draft pull request, never in
+  an edit (G7, G13).
+- One edit to an existing test is yours to make: an edit that only lets the test compile,
+  such as a line added where a record gained a field. Name each site in the pull request
+  (G13). `cargo xtask guard` reports every change to an existing test, and in CI a
+  contributor approves them with the `guard-approved` label (R2).

@@ -49,6 +49,10 @@ are in the story: [the lead](101-build-several-tasks-at-once.md#the-lead).
   repository's pull requests until the contributor turns it off (`README.md`). A branch it
   was pressed on is left with a new branch and a new pull request as its way out, so the
   skill has the lead never point the contributor to it.
+- A resumed session that answers a review comment also rewrites the item in its pull
+  request's description, as what was asked and what was answered: the description is the
+  commit on `main` (R4), so it is kept true until the merge. The skill has the lead say so
+  when it hands a comment on.
 - A merge with `--autostash` is not blocked. When the changes it put away do not go back
   cleanly, git leaves a copy in the stash every worktree shares, where only the contributor
   can drop it. A session commits before it takes `main`, so it has no use for the flag.

@@ -24,12 +24,16 @@ a log of what a session did.
   task ticket holds the comprehensive details a session builds from, such as commands, what
   happens in each case and the files that change, and links to the document. The
   contributor said so of the story "Build several tasks at once"; no rule text says it yet.
-- An agent filled in some parts of the design from a short answer, and the contributor has
-  not confirmed them one by one: one future for each entry, asynchronous ports down to those
-  that read the repository, the `Timer` port, how batches run, the composition root handing
-  the approval label to the gate, the `interfaces = false` key of the architecture check,
-  and what counts as a backwards compatible change to a library crate (H8). The same holds
-  for what the task that built `ToolRunner` decided in
+- This list no longer grows. A pull request now explains the decisions its agent made, and
+  merging it confirms them (G13), so a session adds nothing here. What follows was decided
+  before that rule: an agent filled in some parts of the design from a short answer, and
+  the contributor has not confirmed them one by one
+  ([Workflow: open questions](docs/workflow.md#open-questions)): one future for each
+  entry, asynchronous ports down to those that read the repository, the `Timer` port, how
+  batches run, the composition root handing the approval label to the gate, the
+  `interfaces = false` key of the architecture check, and what counts as a backwards
+  compatible change to a library crate (H8). The same holds for what the task that built
+  `ToolRunner` decided in
   [Pipeline: decisions](docs/pipeline.md#decisions): the request to stop as a future, a
   tool's future taking the function its lines go to, a line keeping its line feed, and a
   run asked to stop before it ended being interrupted whatever its entries add up to. And
@@ -97,31 +101,35 @@ a log of what a session did.
   contributor's own as well: the first file of a program's name on the `PATH` is the
   program, whether it may be executed or not, and a command whose tool left a process
   holding its outputs ends at its time limit. A task that finds one of the others wrong
-  stops and reports it, and need not take it for the contributor's own choice.
+  need not take it for the contributor's own choice: it settles the question as G13 has it
+  settle any other, and explains it in its pull request.
 
 ## The engine's configuration input
 
 - A new field on a record of the configuration input (`ConfigInput`, `StepInput`,
   `PipelineInput`, `EntryInput`) stops every test that builds the record field by field
-  from compiling, and editing those tests is a guarded change (G5): ask the contributor
-  before the edit. For `ConfigInput.pipelines` they chose one added line at each site over
-  a `Default` for the record, and for `ConfigInput.directory` one added line at each site
-  again. Nine sites build a `ConfigInput` field by field: the helpers of the engine's
-  `workspace`, `pipelines`, `run`, `vocabulary`, `drive`, `load` and `config_source` tests
-  and of the terminal adapter's tests, and `contract_workspace` in the engine's
-  `testing/report.rs`. A new field on a variant of `Outcome` does the same to the
-  tests that write the variant, and to the expected values that print it: for the reasons
-  of the failed outcomes they chose to edit each site and each expected value.
+  from compiling. The edit that lets them compile is a guarded change that G13 leaves to
+  the agent: one added line at each site, each site named in the pull request. The
+  contributor chose that over a `Default` for the record, for `ConfigInput.pipelines` and
+  again for `ConfigInput.directory`. Nine sites build a `ConfigInput` field by field: the
+  helpers of the engine's `workspace`, `pipelines`, `run`, `vocabulary`, `drive`, `load`
+  and `config_source` tests and of the terminal adapter's tests, and `contract_workspace`
+  in the engine's `testing/report.rs`. A new field on a variant of `Outcome` does the same
+  to the tests that write the variant, and to the expected values that print it: for the reasons
+  of the failed outcomes they chose to edit each site and each expected value. An expected
+  value that changes is not an edit that only lets a test compile, so it stays the
+  contributor's question (G13).
 
 ## The engine's execution
 
 - A new value of the execution is one more operation of `Execution`, added to the
   contract suite first, then to the fake, then to the `continual-context` adapter (T6).
-  It changes three places in existing tests, and each edit is a guarded change (G5): ask
-  the contributor before it. The suite takes the values as one record, `ContractValues`,
-  which two sites build field by field: `built_with` in the engine's `execution` tests
-  and `the_execution_context_passes_the_contract` in the adapter's tests. The adapter
-  takes each value as an argument of `ExecutionContext::new`, which one site calls,
+  It changes three places in existing tests. Each edit only lets a test compile, so it is
+  the agent's to make and to name in the pull request (G13). The suite takes the values as
+  one record, `ContractValues`, which two sites build field by field: `built_with` in the
+  engine's `execution` tests and `the_execution_context_passes_the_contract` in the
+  adapter's tests. The adapter takes each value as an argument of `ExecutionContext::new`,
+  which one site calls,
   `context_with_cpus` in the adapter's tests. `FakeExecution` only gains a value it holds
   from the start and a method that changes it, so no test that builds a fake changes.
 

@@ -1,3 +1,27 @@
+## Open questions, unknowns, ambiguity and decisions
+
+<!-- First in the description and never left out (G13). Write "None" under a heading with nothing to say, so that an empty one is a statement. Before listing an unknown, try it; before listing an ambiguity, settle it by the rules and the goals. Keep this section true until the merge: when the contributor answers, rewrite the item as what was asked and what was answered, since the merged description is the commit on main. -->
+
+### Open questions
+
+<!-- Each question of the contributor's that you built an answer for. One makes the pull request a draft. For each: the setup, as an example of the problem; every way you weighed, with what it costs; the way you built and why, naming what you followed; what in the change rests on it; what the contributor is asked to do. -->
+
+### Unknowns
+
+<!-- What is left that you could not verify, assumed or did not test, and why trying did not settle it. For each: what rests on it, and what would show it wrong (the command to run, the case to try, or the person who knows). One that the change's correctness rests on makes the pull request a draft. -->
+
+### Ambiguity
+
+<!-- Where the ticket, the design or a rule reads two ways and neither the rules nor the goals pick one: the two readings, the one you built, and what rests on it. -->
+
+### Decisions
+
+<!-- Each decision you made, laid out as an open question is, with what the contributor is asked to confirm. Each is also under Decisions in the area's design document. -->
+
+### Guard findings
+
+<!-- Each finding of cargo xtask guard, with why the change needs it. For an existing test: its name and what became of it. -->
+
 ## Summary
 
 <!-- What this PR changes, in two or three sentences. -->
@@ -14,9 +38,9 @@
 
 <!-- Per crate and module: what changed and how it works. Name new types, ports, adapters and their responsibilities. -->
 
-## Design decisions and rule departures
+## Rule departures
 
-<!-- Choices made and the alternatives rejected. Every departure from a judgment rule in CONVENTIONS.md, with its reason. -->
+<!-- Every departure from a judgment rule in CONVENTIONS.md, with its reason. The decisions are in the first section. -->
 
 ## Tests added
 
@@ -24,10 +48,11 @@
 
 ## Evidence
 
-<!-- The commands run and their result lines: cargo xtask ci, cargo xtask mutants, and anything else relevant. -->
+<!-- The commands run and their result lines: cargo xtask ci, cargo xtask mutants, and anything else relevant. What you tried to settle an unknown, and what it showed. -->
 
 ## Definition of done
 
+- [ ] The first section holds every open question, unknown, ambiguity, decision and guard finding, or says "None".
 - [ ] Placement step named, and the diff stays within those layers.
 - [ ] Each new behaviour has a test that was seen failing first.
 - [ ] `cargo xtask ci` passes.

@@ -17,9 +17,8 @@ contents into chat. Review comments are not approval: address them, push the fix
 in one line, and stop again. Only the contributor merges a PR or adds the guard approval
 label. A `cargo xtask guard` finding does not stop the work: list each one in the PR.
 
-Never run `git stash`: every worktree of the repository shares one stash, so leave unfinished
-work in the worktree. To bring a branch up to date, commit, then merge `main` into it. Force
-pushes stay blocked.
+Never run `git stash`: every worktree shares one stash, so leave unfinished work in place. To
+bring a branch up to date, commit, then merge `main` into it. Force pushes stay blocked.
 
 ## Commands
 
@@ -80,8 +79,9 @@ pushes stay blocked.
 
 - Write the failing test first and watch it fail. A test that passes on its first run must be
   shown able to fail (T1, T12).
-- Never delete, rename, ignore, weaken or edit an existing test, or change an expected value to
-  match output. If a test looks wrong, stop and report (G5). `cargo xtask guard` flags these.
+- Never delete, rename, ignore or weaken an existing test, or change an expected value to match
+  output. If a test looks wrong, stop and report (G5). The one edit that is yours only lets a
+  test compile: name each site in the PR (G13). `cargo xtask guard` flags every such change.
 - Hand-written fakes over mocks; no mocking crate without approval (T4, T5).
 
 ## Scope
@@ -102,18 +102,24 @@ pushes stay blocked.
   or to `MEMORY.md` when it has none: short, rewritten whole, never a session log (K8).
 - Track what comes up while building. A nuance or an ambiguity goes into the open ticket that
   will meet it, under "Carried over", and one the design leaves undecided also goes under
-  "Open questions" in the area's design document. Tell the contributor of each when the change
-  is ready (K10).
+  "Open questions" in the area's design document. Tell the contributor of each in the PR (K10).
 
-## Stop and report when
+## What you decide
 
-- a technology change seems to need core or port changes;
-- a test conflicts with the requirement, or a fix needs an existing test changed;
-- a check fails because of a problem outside the change;
-- a new driven port has no external actor, or it is unclear which actor or which core owns a
-  rule;
-- a change would add to a library crate what no ticket names;
-- a dependency or package cannot be verified.
+- The contributor settles (G13): what a user of Continual sees or writes; where something lives
+  (a crate, a port, a library crate's contents, a core's dependency); a rule, a check's
+  configuration or a threshold; what an existing test expects; goals or rules that pull apart;
+  an answer another open ticket depends on.
+- You settle the rest, and one of those when the vision, the conventions, a design document or
+  an earlier answer points one way. Pick by the vision, then those answers, then the least
+  machinery a current use needs, then the smallest change.
+- One met while building does not stop you: build your best answer and open a draft PR with
+  the question first. A blocker ends in a draft PR too, with what is built (G7): a check
+  failing for a reason outside the change, a dependency that cannot be verified, a test that
+  conflicts with the requirement.
+- Try what you do not know and settle what reads two ways before you flag it. The PR starts
+  with the open questions, unknowns, ambiguity, decisions and guard findings, each "None" when
+  empty, and your one line counts them.
 
 ## Commits and PRs
 

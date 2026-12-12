@@ -42,11 +42,13 @@ The rules are in [CONVENTIONS.md](../CONVENTIONS.md): the design-document and ti
 2. **Work.** The ticket goes to `active`. The agent names the placement step, writes the
    failing test first, keeps the diff within the layers it named, and commits as it works.
 3. **Pull request.** `cargo xtask ci` passes. The agent pushes its commits and opens a pull
-   request without asking, says so in one line with its link, and stops (the review gate). By
-   then the design documents describe the change, the markers it fulfils are gone, its tickets
-   are `completed`, any work left for later is a new ticket listed under "Follow-ups", and
-   what came up while building is in the tickets that will meet it or under the documents'
-   open questions (K10). The contributor reviews the pull request and merges it.
+   request without asking, says so in one line with its link, and stops (the review gate).
+   Its description starts with what the contributor answers and confirms
+   ([what an agent decides](#what-an-agent-decides)). By then the design documents describe
+   the change, the markers it fulfils are gone, its tickets are `completed`, any work left
+   for later is a new ticket listed under "Follow-ups", and what came up while building is
+   in the tickets that will meet it or under the documents' open questions (K10). The
+   contributor reviews the pull request and merges it.
 
 Work that is dropped loses its ticket and its planned markers in the same change.
 
@@ -136,11 +138,9 @@ contributor's own.
 
 ### What an agent decides
 
-> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
-
-An agent that builds a task meets questions the design does not answer. Some are the
-contributor's to settle, and the agent settles the rest by research. This holds in every
-session, whether a contributor is in the conversation or not.
+The full rule is G13. An agent that builds a task meets questions the design does not
+answer. Some are the contributor's to settle, and the agent settles the rest by research.
+This holds in every session, whether a contributor is in the conversation or not.
 
 The contributor settles:
 
@@ -169,19 +169,25 @@ Each decision the agent makes is written under Decisions in the area's design do
 the ways it rejected, and explained first in the pull request. Merging the pull request
 confirms it.
 
-A question of the contributor's that is known before the work starts is settled in the
-sitting. One that shows up while the task is built does not stop the agent: it finishes the
-task on its best answer and opens the pull request as a draft, with the question first in
-its description. The contributor answers there, and the task session reworks what the answer
-changes.
+A question of the contributor's that is known before the work starts is settled with the
+contributor before it starts, in the sitting when the task is part of a batch
+([building several tasks at once](#building-several-tasks-at-once)). One that shows up while
+the task is built does not stop the agent: it finishes the task on its best answer and opens
+the pull request as a draft, with the question first in its description. The contributor
+answers there, and the agent reworks what the answer changes.
 
-The pull request flags loudly what the agent does not know and what it found ambiguous.
-Its description starts with a section of its own for the open questions, the unknowns, the
-ambiguity and the decisions the agent made, and the line the agent says when the pull
-request is open counts them. An unknown is what the agent could not verify, assumed or did
-not test. An ambiguity is a place where the ticket, the design or a rule reads two ways,
-with the reading the agent built. The section is never left out: with nothing to flag, it
-says so.
+The agent acts on a doubt before it flags it. What it does not know, it tries: it runs the
+command, builds the case or reads the source, in a scratch repository or a throwaway pull
+request when that is what it takes. What reads two ways, it settles by the rules and by the
+goals above, and lists as a decision. Only what is left after that is flagged: an unknown,
+which the agent could not verify, assumed or did not test, or an ambiguity, a place where
+the ticket, the design or a rule reads two ways and nothing picks one.
+
+The pull request says first what the contributor answers and confirms. Its description
+starts with a section of its own for the open questions, the unknowns, the ambiguity, the
+decisions the agent made and the guard's findings, and the line the agent says when the
+pull request is open counts them. The section is never left out: a heading with nothing
+under it says so.
 
 The description explains each question and each decision in full, so that the contributor
 answers from it alone: the problem as an example, every way the agent weighed with its
@@ -192,6 +198,9 @@ What the agent cannot build past also ends in a draft pull request, with what is
 far and the blocker first in its description: a check that fails because of a problem
 outside the change, a dependency that cannot be verified, or a test that conflicts with the
 requirement (G7). An agent's best answer never changes what an existing test expects (G5).
+One edit to an existing test is the agent's to make: an edit that only lets the test
+compile, such as a line added where a record gained a field. The agent names each site in
+the pull request, where the guard reports it.
 
 ## Design
 
@@ -215,7 +224,9 @@ Each task is built in a session of its own, and a session's context ends with it
 leaves nothing the next one needs in its own context: what it learned goes to its home above,
 and what has no home goes to `MEMORY.md`, a short note that the Tusk digest hands to every
 session. The note is rewritten whole, like a design document: the part that changed is
-rewritten, what no longer holds is deleted, and it never grows into a log of sessions.
+rewritten, what no longer holds is deleted, and it never grows into a log of sessions. It
+does not list the decisions agents made: a pull request explains its own, and its merge
+confirms them.
 
 ### Design documents
 
@@ -229,8 +240,8 @@ session (K10). A nuance the design does not spell out, or something it leaves am
 into the open ticket that will meet it next, under "Carried over". What the design leaves
 undecided is also written under Open questions in the area's document, with the ticket that
 will decide it when one exists, and that ticket links to it. Work it calls for becomes a
-ticket. The agent tells the contributor of each when the change is ready. A gap the task
-cannot finish without is a stop-and-report instead (G7).
+ticket. The agent tells the contributor of each in the pull request. What the task cannot
+build past ends in a draft pull request instead (G7).
 
 ### Tickets
 
@@ -250,14 +261,19 @@ its design and does not repeat them.
   ["Clean ports and adapters agent rules"](https://claude.ai/artifact/Ks8VYF57ui3Buoy9nvaMof),
   so each rule traces back to its reasons and sources. Where a tool checks a rule, the tool's
   configuration is the source of truth.
-- `AGENTS.md` is the short form, under about 100 lines: commands, paths, the hard invariants,
-  one line per tool-checked rule, and a single `IMPORTANT`, on the review gate (D18).
-  `CLAUDE.md` imports it and adds what is specific to Claude Code.
+- `AGENTS.md` is the short form: commands, paths, the hard invariants, one line per
+  tool-checked rule, what an agent decides, and a single `IMPORTANT`, on the review gate
+  (D18). `CLAUDE.md` imports it and adds what is specific to Claude Code.
 - The path-scoped rules in `.claude/rules/` load when an agent touches matching files:
   `core.md` for the cores, `libraries.md` for library crates, `adapters.md` for adapters and
   binaries, `tests.md` for tests and `docs.md` for `docs/` and `tickets/`.
 - The `placing-a-change` skill holds the placement procedure with worked examples, and the
   workflows for adding a driven port and for swapping a technology.
+
+> Planned: [Bring AGENTS.md back under about 100 lines](../tickets/108-bring-agents-md-back-under-about-100-lines.md)
+
+`AGENTS.md` stays under about 100 lines, the size the research gives for a rule file that
+agents follow whole.
 
 ### Claude Code settings and hooks
 
@@ -305,8 +321,6 @@ the review gate. This repository's `continual.toml` lists only `merge` under the
   of a design document and the "Carried over" of a later ticket. The pull request that
   merges second conflicts there, and its task session settles the conflict when it takes
   `main`.
-- `MEMORY.md` does not list the decisions agents made. A pull request explains its own, and
-  its merge confirms them.
 
 ### Tusk
 
@@ -333,10 +347,17 @@ the review gate. This repository's `continual.toml` lists only `merge` under the
 
 ### Pull requests
 
-`.github/pull_request_template.md` has sections for the summary, the motivation (the ticket or
-the behaviour in `VISION.md`), the placement step and layers touched, implementation details,
-design decisions and rule departures, tests added, evidence, the definition-of-done checklist
-and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
+`.github/pull_request_template.md` starts with the section for what the contributor answers
+and confirms: the open questions, the unknowns, the ambiguity, the decisions the agent made
+and the guard's findings, each under a heading of its own
+([what an agent decides](#what-an-agent-decides)). Then come the summary, the motivation
+(the ticket or the behaviour in `VISION.md`), the placement step and layers touched,
+implementation details, rule departures, tests added, evidence, the definition-of-done
+checklist and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
+
+Squash merging puts a pull request's title and description into the commit on `main`, so
+the description is the change's entry in the log. It is kept true until the merge: what the
+contributor answered in review is rewritten there as what was asked and what was answered.
 
 ## Decisions
 
@@ -455,6 +476,40 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
 - **The generated Tusk mod is not committed.** Every Tusk upgrade rewrites it, and each
   contributor runs `tusk claude install` anyway to approve the MCP server.
 - **`tusk doctor` is not in CI**, since CI would need Tusk and Ollama installed.
+- **A question met while building is built on the agent's best answer.** Something that
+  runs is better to reason from than a question alone, and a wrong pick costs one round of
+  rework on a task of 3 points at most. It works only when the pull request explains the
+  question in full. Rejected: stopping at the question; and stopping only when a contributor
+  is in the conversation, which gives the rule two modes that an agent must tell apart.
+- **What is the contributor's follows what the contributor has kept so far**: what a user of
+  Continual sees, where things live, the rules, and what binds more than one task. The goals
+  an agent picks by are ranked, so two agents that meet the same question pick the same way.
+- **Three things stop a task, and each ends in a draft pull request.** A check that fails for
+  a reason outside the change, a dependency that cannot be verified and a test that
+  conflicts with the requirement are what no best answer builds past. The other reasons
+  that used to stop the work are questions of where something lives, built on a best
+  answer like any other: a technology change that needs a core or a port changed, a driven
+  port with no external actor, a rule with no clear owner, a library crate gaining what no
+  ticket names, and a diff that has to leave its layers. Rejected: keeping them as stops,
+  which leaves a session that nobody watches waiting for an answer.
+- **An agent acts on a doubt before it flags it.** Take a description that lists, as an
+  unknown, that nobody pressed a button of GitHub's to see what commit it writes. The
+  contributor would have to press it, or merge without knowing. The contributor's answer
+  to such a list is that its items are solved by acting towards the goals and following the
+  rules, so the agent tries the button on a throwaway pull request and writes what it saw.
+  Rejected: flagging every doubt, which hands the contributor work an agent could have
+  done and buries the questions that are theirs.
+- **An edit that only lets a test compile is the agent's.** A record that gains a field
+  stops every test that builds it field by field from compiling, and one added line at
+  each site changes nothing a test expects. Asking before each such edit holds a task for
+  an answer that was the same every time. The guard still reports the edit, so the
+  contributor sees it before the label. Rejected: leaving it with the contributor, and
+  letting an agent change what a test expects, which G5 forbids.
+- **The description is the change's entry in the log.** Squash merging takes the pull
+  request's title and description as the commit on `main`: the contributor's choice, so
+  that the history is a log book of the changes with their decisions and their evidence.
+  Rejected: GitHub's default, the list of the branch's commit messages, which says what
+  each commit did and nothing of what was asked or confirmed.
 
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 
@@ -468,14 +523,6 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   come back built on the contributor's answers. Rejected: the agent deciding every question
   and flagging it, which turns each answer into rework; and the agent stopping to ask, which
   leaves several sessions waiting on one person.
-- **A question met while building is built on the agent's best answer.** Something that
-  runs is better to reason from than a question alone, and a wrong pick costs one round of
-  rework on a task of 3 points at most. It works only when the pull request explains the
-  question in full. Rejected: stopping at the question; and stopping only when a contributor
-  is in the conversation, which gives the rule two modes that an agent must tell apart.
-- **What is the contributor's follows what the contributor has kept so far**: what a user of
-  Continual sees, where things live, the rules, and what binds more than one task. The goals
-  an agent picks by are ranked, so two agents that meet the same question pick the same way.
 - **A task session is resumed, not left watching.** Rejected: each task session polling its
   pull request, which spends usage on waiting and ends when the session is stopped; and a
   script scheduled outside Claude Code, which is machinery no current use needs.
@@ -494,12 +541,13 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   share a number. Nothing reports that, or a task or story with no number, since a Tusk rule
   judges one ticket at a time and its path patterns cannot ask for digits. Until a check
   exists, review catches both, and the ticket that merges second takes the next number.
+- What becomes of the decisions `MEMORY.md` lists as made by an agent and not confirmed one
+  by one. They were made before a merge confirmed a pull request's decisions, and the list
+  no longer grows. The contributor could confirm them one by one, or the list could stay
+  as it is.
 
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 
 - What Tusk needs in a new worktree. `.tusk/` is not committed, so a worktree starts with no
   index, and nothing says how long the first one takes or whether the session's digest
   waits for it.
-- What becomes of the decisions `MEMORY.md` lists as made by an agent and not confirmed one
-  by one. They were made before a merge confirmed a pull request's decisions. The
-  contributor could confirm them in a sitting, or the list could stay as it is.
