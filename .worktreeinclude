@@ -1,0 +1,9 @@
+# What a new worktree of Claude Code copies from the main checkout: files that git
+# ignores, so a checkout does not bring them. See docs/workflow.md (task sessions).
+
+# The Tusk mod: its MCP server and the hook that hands a session the digest.
+.claude/skills/tusk/
+
+# The Tusk index. Without it a session starts with no digest, and the first index
+# takes most of a minute. A copy is brought up to date in under a second.
+.tusk/
