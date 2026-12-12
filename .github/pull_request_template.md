@@ -12,11 +12,11 @@
 
 ### Ambiguity
 
-<!-- Where the ticket, the design or a rule reads two ways and neither the rules nor the goals pick one: the two readings, the one you built, and what rests on it. -->
+<!-- Where the ticket, the design or a rule reads two ways and none of the goals tells the readings apart: the two readings, the one you built, and what rests on it. A reading the rules or the goals pick is a decision. -->
 
 ### Decisions
 
-<!-- Each decision you made, laid out as an open question is, with what the contributor is asked to confirm. Each is also under Decisions in the area's design document. -->
+<!-- Each decision you made that a design document records: one that settles a question of G13's list, or that changes what the design says. Lay it out as an open question is, with what the contributor is asked to confirm. Each is also under Decisions in the area's design document. -->
 
 ### Guard findings
 
