@@ -5,7 +5,7 @@ blocks: tickets/parallel-work/106-lead-a-batch-of-tasks
 parent: tickets/parallel-work/101-build-several-tasks-at-once
 points: 2
 priority: high
-status: active
+status: completed
 ---
 
 # Start a task session in a worktree of its own

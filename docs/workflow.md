@@ -356,10 +356,11 @@ the review gate. This repository's `continual.toml` lists only `merge` under the
   merge waits: the session is listed as blocked at a permission prompt until the
   contributor answers it, however long that takes.
 - A task session does not watch its pull request. A session that is working runs on with
-  nobody attached. Once it has finished its turn, Claude Code stops it after about an hour
-  with nobody attached, and it is resumed, in its worktree and with its whole conversation,
-  when its pull request needs work. A stopped session keeps its worktree until the session
-  is removed.
+  nobody attached. One that has finished its turn stays as it is until its pull request
+  needs work. It is then stopped and resumed with a prompt, and it wakes in its worktree,
+  under its name, with its whole conversation. A stopped session keeps its worktree until
+  the session is removed, and removing it takes the worktree and its branch, once nothing
+  in them would be lost.
 
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 
@@ -569,6 +570,15 @@ contributor answered in review is rewritten there as what was asked and what was
 - **A task session is resumed, not left watching.** Rejected: each task session polling its
   pull request, which spends usage on waiting and ends when the session is stopped; and a
   script scheduled outside Claude Code, which is machinery no current use needs.
+- **A session is stopped before it is resumed.** Take a task session that finished its turn
+  an hour and a half ago. Its process still runs: Claude Code's documentation has it stop
+  such a session after about an hour, and in a trial one was still running after 90
+  minutes. Resumed as it is, Claude Code starts a copy of it under another id, and the
+  copy holds the conversation and works in the main checkout, on the main checkout's
+  branch. Stopped first, the same command wakes the session itself, in its worktree.
+  Stopping a session that is already stopped changes nothing, so the stop always comes
+  first. Rejected: resuming without it, which works only when the session happens to be
+  stopped.
 - **A worktree brings the Tusk index with it.** Take a session started in a new worktree
   with no index. Tusk answers the hook at once with its orientation alone, so the session
   starts with no digest, and its MCP server then builds the index, which takes most of a

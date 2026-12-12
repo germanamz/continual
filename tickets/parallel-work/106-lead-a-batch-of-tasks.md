@@ -39,6 +39,13 @@ are in the story: [the lead](101-build-several-tasks-at-once.md#the-lead).
   its worktree, so only the name ties it to its task; and a session that waits at a
   permission prompt is `blocked`, with `waitingFor` set, which the lead tells the
   contributor, since a merge is the one thing a task session is made to wait for.
+- The lead stops a session before it resumes it, every time: `claude stop <id>`, then
+  `claude --resume <session id> --bg "<prompt>"`. A session that finished its turn can
+  still be running hours later, and resuming it as it is starts a copy that works in the
+  main checkout ([Workflow: decisions](../../docs/workflow.md#decisions)).
+- `claude rm <id>` refuses the worktree of a merged pull request, whose commits are on no
+  remote once its branch is deleted, and prints the command that discards them. It also
+  refuses a worktree with changes that are not committed, as `git worktree remove` does.
 - A session can start another: one of the trial sessions was started from inside a Claude
   Code session, with that session's own variables left in its environment, and ran like
   the two started from a cleared one.

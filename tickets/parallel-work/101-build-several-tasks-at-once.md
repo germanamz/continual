@@ -150,13 +150,23 @@ and says what was seen.
   states seen are `working`, `blocked`, `done` and `stopped`. A live session's `cwd` is its
   worktree, and a stopped one's is the main checkout, so the name is what ties a session to
   its task.
-- A session that is working runs on with nobody attached. One that has finished its turn is
-  stopped after about an hour with nobody attached. It is resumed with
+- A session that is working runs on with nobody attached: one worked for 72 minutes. One
+  that has finished its turn was still running 90 minutes later with nobody attached,
+  where the documentation has it stopped after about an hour. The session list was read
+  every 20 seconds meanwhile.
+- A session is resumed with `claude stop <id>` and then
   `claude --resume <session id> --bg "<what its pull request needs>"`, or by a reply from
-  the list that `claude agents` shows. A resumed session keeps its id, its name, its
-  permission mode, its worktree and its conversation.
-- `claude stop <id>` stops a session and keeps its worktree, and `claude rm <id>` removes
-  both.
+  the list that `claude agents` shows. After the stop, the resumed session keeps its id,
+  its name, its permission mode, its worktree and its conversation. Without it, a session
+  that still runs is not resumed: Claude Code starts a copy under another id and another
+  name, which holds the conversation and works in the main checkout on its branch.
+  Stopping a session twice does nothing the second time.
+- `claude stop <id>` stops a session and keeps its worktree. `claude rm <id>` removes the
+  session, its worktree and its branch. It refuses while the worktree holds changes that
+  are not committed, or commits that are on no remote, and for those it prints the command
+  that discards them, `claude rm <id> --discard-unpushed <a token>`. A squashed pull
+  request's commits are on no remote once GitHub has deleted its branch, so the worktree
+  of a merged pull request is removed with that command.
 - The session sets its ticket to `active` on its branch. `main` does not show that until the
   merge, so the worktree and the open pull request are what say a task is being built.
 

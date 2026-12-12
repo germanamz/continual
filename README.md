@@ -55,15 +55,12 @@ its own, so that several are built side by side
 | `claude --bg --worktree <number>-<slug> --name <number> --permission-mode auto "<prompt>"` | Starts a session in `.claude/worktrees/<number>-<slug>/`, on the new branch `worktree-<number>-<slug>` from `origin/main`, and prints the session's id. The prompt names the ticket by its number. |
 | `claude agents` | Lists the sessions. `claude agents --json --all` prints them for a script, each with its `id`, `name` and `state`, and with `waitingFor` when it waits at a permission prompt. |
 | `claude attach <id>` | Opens a session in this terminal, where a permission prompt is answered. `claude logs <id>` shows its recent output. |
-| `claude --resume <session id> --bg "<what its pull request needs>"` | Resumes a session that finished its turn or was stopped, in its worktree and with its whole conversation. |
 | `claude stop <id>` | Stops a session. Its conversation and its worktree stay. |
-| `claude rm <id>` | Removes a session, and its worktree when that is safe to delete. |
+| `claude stop <id>`, then `claude --resume <session id> --bg "<what its pull request needs>"` | Resumes a session that finished its turn, in its worktree and with its whole conversation. Stop it first: resuming a session that still runs starts a copy of it, and the copy works in the main checkout. |
+| `claude rm <id>` | Removes a session with its worktree and its branch. It refuses while the worktree holds changes that are not committed or commits that are on no remote, and says what to do: for the commits, it prints the command that discards them. |
 
 A new worktree brings the Tusk mod and a copy of the Tusk index from the main checkout
-(`.worktreeinclude`), and builds into a `target/` of its own. A worktree that `claude rm` left
-behind goes with `git worktree unlock .claude/worktrees/<number>-<slug>`, then
-`git worktree remove` on the same path, and its branch with
-`git branch -D worktree-<number>-<slug>`.
+(`.worktreeinclude`), and builds into a `target/` of its own.
 
 ## Contributing
 
