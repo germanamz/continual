@@ -92,13 +92,14 @@ The full rule is R1. In practice:
   the guard's check in CI fails until the contributor adds the label.
 - These commands are always blocked: `--no-verify` on a commit or a push, `-n` on a commit,
   changes to `core.hooksPath`, `LEFTHOOK=0` or `LEFTHOOK_EXCLUDE`, `lefthook uninstall`, force
-  pushes, and any command naming the guard approval label.
-
-> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
-
-- `git stash` is always blocked. All the worktrees of a repository share one stash, so one
-  session could take the changes another put away.
-- A branch is brought up to date by merging `main` into it. Force pushes stay blocked.
+  pushes, `git stash`, and any command naming the guard approval label.
+- `git stash` is blocked in every form, those that only read the stash among them. All the
+  worktrees of a repository share one stash, so one session could take the changes another
+  put away. Unfinished work stays in the worktree, and it is committed before the branch
+  takes `main`.
+- A branch that has fallen behind is brought up to date by merging `main` into it. The merge
+  commit's message follows R3 like any other, such as `chore: merge main`, and it is the one
+  merge commit R3 allows. Force pushes stay blocked.
 
 ### Building several tasks at once
 
@@ -265,11 +266,11 @@ its design and does not repeat them.
 `gh pr merge`, and runs three hooks. They need `jq`. Without it, the Bash guard blocks every
 command, and the edit and stop hooks warn without blocking.
 
-- `guard-bash.sh` (before every Bash command) blocks the bypasses listed above and asks
-  before a merge. It raises no objection to a commit, a push or a pull-request creation,
-  whatever form the command takes, and leaves them to Claude Code's permission rules. It
-  keeps nothing between one command and the next. If the hook itself fails, the command is
-  blocked.
+- `guard-bash.sh` (before every Bash command) blocks the commands listed above, `git stash`
+  among them, and asks before a merge. It raises no objection to a commit, a push or a
+  pull-request creation, whatever form the command takes, and leaves them to Claude Code's
+  permission rules. It keeps nothing between one command and the next. If the hook itself
+  fails, the command is blocked.
 - `after-edit.sh` (after Edit and Write) formats an edited Rust file and runs the comments
   check on it.
 - `stop-checks.sh` (when the agent stops) runs fmt, clippy, comments, arch and nextest once if
@@ -283,10 +284,6 @@ These scripts are replaced by Continual's own [harness mod](harness.md), install
 the review gate. This repository's `continual.toml` lists only `merge` under the gate's
 `ask`, so the mod asks before a merge alone, as the scripts do
 ([Harness](harness.md#the-review-gate)).
-
-> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
-
-`guard-bash.sh` blocks `git stash` with the other bypasses.
 
 ### Task sessions and the lead
 
@@ -417,6 +414,31 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   permission mode, and a form the settings do not name, such as `git -C <dir> commit`, is
   left to the session's permission mode. The hook never answers `allow`, for the reason the
   mod never does ([Harness](harness.md#decisions)).
+- **A branch takes `main` by a merge.** A pull request's commits are checked from the tip
+  of `main` as it stands at each push, so a branch that took `main` is checked on its own
+  commits and on the merge commit, and the commits `main` gained are not read again.
+  Rejected: a rebase and a force push, which needs an exception to the block on force
+  pushes and rewrites a branch under review.
+- **The merge commit's message is written like any other.** `committed` holds a merge commit
+  to the conventional style once it allows one, so git's own message, "Merge branch 'main'
+  into …", does not pass, and R3 has no second form to tell apart. It costs the "Update
+  branch" button of GitHub, which writes git's message: its commit fails the check and
+  cannot be taken out of the branch without a force push, so a branch takes `main` from its
+  worktree and the button is best turned off. `committed` does not tell which branch a
+  merge commit merged, so review holds it to `main`. Squash merging and the linear history
+  `main` requires keep a merge commit out of `main` either way.
+- **`git stash` is blocked, not advised against.** The gate lives in hooks so that it holds
+  when an agent forgets the rule, and the cost of forgetting this one is another session's
+  work. The block covers the forms that only read the stash, `git stash list` and
+  `git stash show`, so the hook holds one rule with no list of subcommands to keep. The
+  hook reads the command's text alone, so it does not see a stash that another command
+  makes, such as a merge with `--autostash`: when the changes it put away do not go back
+  cleanly, git leaves a copy in the shared stash. No session can pop it from there, and
+  dropping it is left to the contributor. The hook also cuts a command at each `;`, `&`,
+  `|` and parenthesis without reading quotes, as it does for every block, so a quoted text
+  that holds `git stash` right after one of them is blocked though no stash runs, such as
+  `git commit -m "docs: (git stash) is blocked"`. A wrong block stops no session: the
+  agent reads the reason and passes the message as a file.
 - **What sessions hand on lives in the vault, in one short note.** Each task gets a session of
   its own, so what a session learned has to outlive it in a file that every contributor and
   every agent reads, and the digest delivers that file at the start of each session.
@@ -457,11 +479,6 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
 - **A task session is resumed, not left watching.** Rejected: each task session polling its
   pull request, which spends usage on waiting and ends when the session is stopped; and a
   script scheduled outside Claude Code, which is machinery no current use needs.
-- **A branch takes `main` by a merge.** Rejected: a rebase and a force push, which needs an
-  exception to the block on force pushes and rewrites a branch under review.
-- **`git stash` is blocked, not advised against.** The gate lives in hooks so that it holds
-  when an agent forgets the rule, and the cost of forgetting this one is another session's
-  work.
 - **A batch holds three tasks at most.** Each task builds and tests in a `target/` of its
   own on one machine. Three is a first number, raised when the machine shows room.
 - **Tasks go on editing the same documents.** The conflicts are small, and the session that

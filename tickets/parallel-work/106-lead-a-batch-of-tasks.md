@@ -41,6 +41,17 @@ are in the story: [the lead](101-build-several-tasks-at-once.md#the-lead).
 - A lead that starts afresh has no count of the comments it handed on. It hands each open
   pull request to its session once.
 - A batch holds three tasks at most, a first number.
+- A session takes `main` from its worktree, with a merge commit it words itself
+  ([the gate in the hooks and the settings](101-build-several-tasks-at-once.md#the-gate-in-the-hooks-and-the-settings)).
+  GitHub's "Update branch" button writes a merge commit that the `commits` check refuses,
+  and a commit cannot be taken out of a pushed branch, since force pushes are blocked
+  ([Workflow: decisions](../../docs/workflow.md#decisions)). The button is shown on this
+  repository's pull requests until the contributor turns it off (`README.md`). A branch it
+  was pressed on is left with a new branch and a new pull request as its way out, so the
+  skill has the lead never point the contributor to it.
+- A merge with `--autostash` is not blocked. When the changes it put away do not go back
+  cleanly, git leaves a copy in the stash every worktree shares, where only the contributor
+  can drop it. A session commits before it takes `main`, so it has no use for the flag.
 
 ## Behaviours to test
 
