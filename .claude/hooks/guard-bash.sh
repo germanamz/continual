@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # PreToolUse hook for Bash. Blocks commands that skip the project's checks or that
-# only a contributor may run, whatever form the command takes. Asks the contributor
-# before every pull-request creation or merge, and before the first commit or push
-# after each of their messages: approving it opens a wave (review-wave.sh) that lets
-# later commands made only of `cd`, `git add`, `git commit` and `git push` through
-# until their next message. See AGENTS.md. Written for bash 3.2, the version macOS
-# ships.
+# only a contributor may run, and asks the contributor before a pull request is
+# merged, whatever form the command takes. It answers nothing for a commit, a push
+# or a pull-request creation, so Claude Code's permission rules decide, and it keeps
+# nothing between one command and the next. See AGENTS.md. Written for bash 3.2, the
+# version macOS ships.
 set -euo pipefail
 set -f
 
@@ -17,11 +16,7 @@ input=$(cat)
 command=$(jq -r '.tool_input.command // ""' <<<"$input")
 lower=$(printf '%s' "$command" | tr '[:upper:]' '[:lower:]')
 ask_reason=""
-gated=false
-covered=true
-case "$command" in
-  *'>'* | *'<'*) covered=false ;;
-esac
+runs_gh_api=false
 
 block() {
   echo "Blocked: $1. Fix the cause instead, or stop and report to the contributor (AGENTS.md)." >&2
@@ -30,6 +25,7 @@ block() {
 
 no_verify="--no-verify skips the git hooks"
 force_push="force pushes rewrite shared history"
+merge="only a contributor merges a pull request"
 
 case "$lower" in
   *--no-verify*) block "$no_verify" ;;
@@ -54,7 +50,6 @@ check_commit() {
       block "$no_verify"
     fi
   done
-  gated=true
 }
 
 check_push() {
@@ -70,23 +65,14 @@ check_push() {
       block "$no_verify"
     fi
   done
-  gated=true
 }
 
 check_git() {
   local i=0 subcommand="" args=("$@")
   while [ "$i" -lt "${#args[@]}" ]; do
     case "${args[$i]}" in
-      -C) i=$((i + 2)) ;;
-      -c | --git-dir | --work-tree | --namespace | --config-env | --super-prefix)
-        covered=false
-        i=$((i + 2))
-        ;;
-      --no-pager) i=$((i + 1)) ;;
-      -*)
-        covered=false
-        i=$((i + 1))
-        ;;
+      -C | -c | --git-dir | --work-tree | --namespace | --config-env | --super-prefix) i=$((i + 2)) ;;
+      -*) i=$((i + 1)) ;;
       *)
         subcommand=${args[$i]}
         i=$((i + 1))
@@ -96,31 +82,28 @@ check_git() {
   done
   local rest=("${args[@]:$i}")
   case "$subcommand" in
-    add) ;;
     commit) check_commit ${rest[@]+"${rest[@]}"} ;;
     push) check_push ${rest[@]+"${rest[@]}"} ;;
-    *) covered=false ;;
   esac
 }
 
 check_gh() {
-  case "${1:-} ${2:-}" in
-    "pr create" | "pr merge")
-      ask_reason="a contributor must approve opening or merging a pull request"
-      return
+  local i=1 args=("$@")
+  case "${1:-}" in
+    api) runs_gh_api=true ;;
+    pr)
+      while [ "$i" -lt "${#args[@]}" ]; do
+        case "${args[$i]}" in
+          -R | --repo) i=$((i + 2)) ;;
+          -*) i=$((i + 1)) ;;
+          *) break ;;
+        esac
+      done
+      if [ "${args[$i]:-}" = "merge" ]; then
+        ask_reason=$merge
+      fi
       ;;
   esac
-  [ "${1:-}" = "api" ] || return 0
-  local word pulls=false writes=false
-  for word in "$@"; do
-    case "$word" in
-      *pulls*) pulls=true ;;
-      -X* | --method* | -f* | -F* | --field* | --raw-field* | --input*) writes=true ;;
-    esac
-  done
-  if $pulls && $writes; then
-    ask_reason="a contributor must approve changes to pull requests"
-  fi
 }
 
 segments=$command
@@ -135,15 +118,11 @@ while IFS= read -r segment; do
   while [ "$i" -lt "${#words[@]}" ]; do
     word=${words[$i]}
     if [[ "$word" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
-      covered=false
       i=$((i + 1))
       continue
     fi
     case "$word" in
-      command | env | exec | nohup | time | sudo | xargs)
-        covered=false
-        i=$((i + 1))
-        ;;
+      command | env | exec | nohup | time | sudo | xargs) i=$((i + 1)) ;;
       *) break ;;
     esac
   done
@@ -151,38 +130,18 @@ while IFS= read -r segment; do
   program=${words[$i]##*/}
   rest=("${words[@]:$((i + 1))}")
   case "$program" in
-    cd) ;;
     git) check_git ${rest[@]+"${rest[@]}"} ;;
-    gh)
-      covered=false
-      check_gh ${rest[@]+"${rest[@]}"}
-      ;;
-    *) covered=false ;;
+    gh) check_gh ${rest[@]+"${rest[@]}"} ;;
   esac
 done <<<"$segments"
 
-session=$(jq -r '.session_id // ""' <<<"$input")
-wave=""
-if [[ "$session" =~ ^[A-Za-z0-9_-]+$ ]]; then
-  tmp=${TMPDIR:-/tmp}
-  wave="${tmp%/}/continual-review-wave/$session"
+merge_through_api='pulls/[^/[:space:]]+/merge|mergepullrequest|enablepullrequestautomerge|enqueuepullrequest'
+if $runs_gh_api && [[ "$lower" =~ $merge_through_api ]]; then
+  ask_reason=$merge
 fi
 
-respond() {
-  jq -n --arg decision "$1" --arg reason "Review gate: $2 (AGENTS.md)." \
-    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: $decision, permissionDecisionReason: $reason}}'
-}
-
-if $gated && ! { [ -n "$wave" ] && [ -f "$wave/open" ]; }; then
-  ask_reason=${ask_reason:-"a contributor approves the first commit or push after each of their messages"}
-  if [ -n "$wave" ]; then
-    mkdir -p "$wave"
-    jq -r '.tool_use_id // ""' <<<"$input" >"$wave/pending"
-  fi
-fi
 if [ -n "$ask_reason" ]; then
-  respond ask "$ask_reason"
-elif $gated && $covered; then
-  respond allow "the contributor approved commits and pushes until their next message"
+  jq -n --arg reason "Review gate: $ask_reason (AGENTS.md)." \
+    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $reason}}'
 fi
 exit 0

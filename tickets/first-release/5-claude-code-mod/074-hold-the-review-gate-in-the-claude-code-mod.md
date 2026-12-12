@@ -23,6 +23,19 @@ holds the review gate, all configured in `continual.toml`
 
 [Harness](../../../docs/harness.md): every section.
 
+## Carried over
+
+- The mod's design does not block `git stash`, and does not tell a `gh api` call that merges
+  a pull request from one that answers a review comment
+  ([Harness: the review gate](../../../docs/harness.md#the-review-gate)). This repository
+  asks before a merge alone, so its mod has to tell them apart. A merge takes five forms:
+  `gh pr merge`, with `--auto` or without; a `PUT` to a pull request's `merge` through
+  `gh api`; and, through `gh api graphql`, the mutations `mergePullRequest`,
+  `enablePullRequestAutoMerge` and `enqueuePullRequest`. `gh` also takes a flag between
+  `pr` and `merge`, as in `gh pr -R <repository> merge 3`. How the shell hook recognises
+  them, and what it does not see, is in
+  [Workflow: decisions](../../../docs/workflow.md#decisions).
+
 ## Behaviours to test
 
 Each child ticket lists the behaviours it adds. List the children with the query in

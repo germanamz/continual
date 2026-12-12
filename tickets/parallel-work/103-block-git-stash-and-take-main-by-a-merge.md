@@ -44,6 +44,10 @@ and the line on R3 in [the rule texts](101-build-several-tasks-at-once.md#the-ru
 - [Move the review to the pull request](102-move-the-review-to-the-pull-request.md) edits
   the same hook, the same tests and the same rule texts, so the two are not built at the
   same time.
+- `cargo xtask mutants` does not change the shell hook, so it shows no test of the hook able
+  to fail (T12).
+  [Move the review to the pull request](102-move-the-review-to-the-pull-request.md) broke
+  the hook by hand, one way at a time, and saw a test fail for each.
 
 ## Behaviours to test
 

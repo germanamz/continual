@@ -3,18 +3,19 @@
 ## Claude Code specifics
 
 - Hooks in `.claude/settings.json`: `guard-bash.sh` blocks commands that skip checks or that only
-  a contributor may run, and asks for permission before every pull-request creation or merge
-  and before the first commit or push after each contributor message, in any form (`git -C`,
-  full paths, subshells); `review-wave.sh` records that approval as a wave that lets later
-  commits and pushes through until the contributor's next message; `after-edit.sh` formats an
-  edited Rust file and runs the comments check; `stop-checks.sh` runs the quick checks once
-  before a turn ends with uncommitted changes.
-- A wave lets through only commands made of `cd`, `git add`, `git commit` and `git push`, with
-  no pipes, redirections or heredocs. Write the commit message to a file and pass it with
-  `git commit -F <file>`.
-- `guard-bash.sh` matches some patterns anywhere in a shell command's text (the guard approval
-  label, settings that disable git hooks), so write files that mention them with the Edit or
-  Write tool.
+  a contributor may run, and asks for permission before a merge, in any form (full paths,
+  subshells, chains): `gh pr merge`, or a `gh api` call that merges a pull request or arms its
+  merge. It answers nothing for a commit, a push or a pull-request creation; `after-edit.sh`
+  formats an edited Rust file and runs the comments check; `stop-checks.sh` runs the quick
+  checks once before a turn ends with uncommitted changes.
+- The settings allow the plain forms of `git add`, `git commit`, `git push` and
+  `gh pr create`, so they run without a prompt. Any other form, such as `git -C <dir> commit`,
+  is left to Claude Code's own permission rules.
+- `guard-bash.sh` matches some patterns anywhere in a shell command's text: the guard approval
+  label, settings that disable git hooks and, in a command that runs `gh api`, a pull
+  request's merge path and the mutations that merge it. So write files that mention them with
+  the Edit or Write tool, and pass a commit message or a pull request's description as a file
+  (`git commit -F <file>`, `gh pr create --body-file <file>`).
 - Path-scoped rules in `.claude/rules/` load when you touch matching files. Load the
   `placing-a-change` skill when planning any change.
 - The Tusk mod (installed with `tusk claude install`) adds the Tusk MCP tools and a context

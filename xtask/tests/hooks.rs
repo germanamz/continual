@@ -59,174 +59,6 @@ fn decision(output: &Output) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// A Claude Code session whose review-gate state lives in its own temporary directory.
-struct Session {
-    tmp: tempfile::TempDir,
-    id: &'static str,
-}
-
-impl Session {
-    fn new(id: &'static str) -> Self {
-        let tmp = tempfile::tempdir().expect("temporary directory");
-        Self { tmp, id }
-    }
-
-    fn hook(&self, script: &str, fields: serde_json::Value) -> Output {
-        let mut input = fields;
-        input["session_id"] = self.id.into();
-        hook_with_env(script, &input, &[("TMPDIR", self.tmp.path().as_os_str())])
-    }
-
-    fn bash(&self, command: &str, tool_use_id: &str) -> Output {
-        self.hook(
-            "guard-bash.sh",
-            serde_json::json!({
-                "hook_event_name": "PreToolUse",
-                "tool_name": "Bash",
-                "tool_use_id": tool_use_id,
-                "tool_input": { "command": command },
-            }),
-        )
-    }
-
-    fn decision(&self, command: &str, tool_use_id: &str) -> Option<String> {
-        let output = self.bash(command, tool_use_id);
-        assert_eq!(
-            output.status.code(),
-            Some(0),
-            "{command}: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        decision(&output)
-    }
-
-    fn record(&self, fields: serde_json::Value) {
-        let output = self.hook("review-wave.sh", fields);
-        assert_eq!(
-            output.status.code(),
-            Some(0),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        assert_eq!(output.stdout, Vec::<u8>::new(), "the hook adds no context");
-    }
-
-    fn finish(&self, event: &str, tool_use_id: &str) {
-        self.record(serde_json::json!({
-            "hook_event_name": event,
-            "tool_name": "Bash",
-            "tool_use_id": tool_use_id,
-        }));
-    }
-
-    fn message(&self) {
-        self.record(serde_json::json!({
-            "hook_event_name": "UserPromptSubmit",
-            "prompt": "next step",
-        }));
-    }
-
-    fn open_wave(&self) {
-        let first = self.decision("git commit -m x", "approved");
-        assert_eq!(first.as_deref(), Some("ask"));
-        self.finish("PostToolUse", "approved");
-    }
-}
-
-#[test]
-fn an_approved_commit_lets_commits_and_pushes_through_until_the_next_message() {
-    let session = Session::new("wave-session");
-    assert_eq!(
-        session.decision("git commit -m x", "t1").as_deref(),
-        Some("ask")
-    );
-    session.finish("PostToolUse", "t1");
-    for command in [
-        "git push origin chore/x",
-        "git commit -m y",
-        "cd /repo && git add a b && git commit -F /tmp/message && git push",
-        "git -C /repo push -u origin chore/x",
-    ] {
-        let decision = session.decision(command, "t2");
-        assert_eq!(decision.as_deref(), Some("allow"), "{command}");
-    }
-    session.message();
-    assert_eq!(session.decision("git push", "t3").as_deref(), Some("ask"));
-}
-
-#[test]
-fn an_approved_commit_that_fails_still_opens_the_wave() {
-    let session = Session::new("wave-session");
-    assert_eq!(
-        session.decision("git commit -m x", "t1").as_deref(),
-        Some("ask")
-    );
-    session.finish("PostToolUseFailure", "t1");
-    assert_eq!(session.decision("git push", "t2").as_deref(), Some("allow"));
-}
-
-#[test]
-fn a_denied_commit_opens_no_wave() {
-    let session = Session::new("wave-session");
-    assert_eq!(
-        session.decision("git commit -m x", "t1").as_deref(),
-        Some("ask")
-    );
-    session.finish("PostToolUse", "t2");
-    assert_eq!(session.decision("git push", "t3").as_deref(), Some("ask"));
-}
-
-#[test]
-fn inside_a_wave_pull_requests_still_ask() {
-    let session = Session::new("wave-session");
-    session.open_wave();
-    for command in [
-        "gh pr create --title x",
-        "gh pr merge 3",
-        "git push && gh pr create --title x",
-        "gh api repos/a/b/pulls -f title=x",
-    ] {
-        let decision = session.decision(command, "t2");
-        assert_eq!(decision.as_deref(), Some("ask"), "{command}");
-    }
-}
-
-#[test]
-fn inside_a_wave_other_commands_keep_the_normal_permission_checks() {
-    let session = Session::new("wave-session");
-    session.open_wave();
-    for command in [
-        "git commit -m x && rm -rf target",
-        "git push 2>&1 | tail -1",
-        "git commit -m x && git reset --hard HEAD~1",
-        "sudo git push",
-        "ls",
-    ] {
-        assert_eq!(session.decision(command, "t2"), None, "{command}");
-    }
-}
-
-#[test]
-fn inside_a_wave_bypasses_are_still_blocked() {
-    let session = Session::new("wave-session");
-    session.open_wave();
-    for command in ["git push --force", "git commit -n -m x"] {
-        let output = session.bash(command, "t2");
-        assert_eq!(output.status.code(), Some(2), "{command} should be blocked");
-    }
-}
-
-#[test]
-fn session_ids_that_are_not_plain_names_open_no_wave() {
-    let session = Session::new("../escape");
-    assert_eq!(
-        session.decision("git commit -m x", "t1").as_deref(),
-        Some("ask")
-    );
-    session.finish("PostToolUse", "t1");
-    assert_eq!(session.decision("git push", "t2").as_deref(), Some("ask"));
-}
-
 fn assert_blocked(commands: &[&str]) {
     for command in commands {
         let output = bash(command);
@@ -283,19 +115,25 @@ fn other_ways_to_disable_hooks_are_blocked() {
     ]);
 }
 
-#[test]
-fn every_form_of_commit_push_and_pull_request_asks_for_permission() {
-    for command in [
-        "git commit -m \"feat: x\"",
-        "git -C /repo commit -m x",
-        "git --no-pager commit -m x",
-        "/usr/bin/git push origin x",
-        "git push origin chore/x",
-        "cd /repo && git commit -m x",
-        "gh pr create --title x",
-        "gh pr merge 3",
-        "gh api repos/a/b/pulls -f title=x",
-    ] {
+fn assert_unanswered(commands: &[&str]) {
+    for command in commands {
+        let output = bash(command);
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{command}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "",
+            "{command} should get no answer"
+        );
+    }
+}
+
+fn assert_asks(commands: &[&str]) {
+    for command in commands {
         let output = bash(command);
         assert_eq!(output.status.code(), Some(0), "{command}");
         assert_eq!(
@@ -304,6 +142,117 @@ fn every_form_of_commit_push_and_pull_request_asks_for_permission() {
             "{command} should ask"
         );
     }
+}
+
+#[test]
+fn a_commit_a_push_and_a_pull_request_creation_get_no_question() {
+    assert_unanswered(&[
+        "git commit -m \"feat: x\"",
+        "git -C /repo commit -m x",
+        "git --no-pager commit -m x",
+        "/usr/bin/git commit -F /tmp/message",
+        "(git commit -m x)",
+        "cd /repo && git commit -m x",
+        "git push origin chore/x",
+        "git -C /repo push -u origin chore/x",
+        "/usr/bin/git push origin x",
+        "(git push)",
+        "cd /repo && git add a b && git commit -F /tmp/message && git push",
+        "gh pr create --title x",
+        "/opt/homebrew/bin/gh pr create --title x",
+        "(gh pr create --fill)",
+        "git push && gh pr create --title x",
+        "gh api repos/a/b/pulls -f title=x -f head=x -f base=main",
+    ]);
+}
+
+#[test]
+fn every_form_of_merge_asks_for_permission() {
+    assert_asks(&[
+        "gh pr merge 3",
+        "gh pr merge 3 --squash --delete-branch",
+        "gh pr -R a/b merge 3",
+        "gh pr --repo a/b merge 3",
+        "gh pr --repo=a/b merge 3",
+        "/opt/homebrew/bin/gh pr merge 3",
+        "(gh pr merge 3)",
+        "git push && gh pr merge 3",
+    ]);
+}
+
+#[test]
+fn a_merge_through_the_api_asks_for_permission() {
+    assert_asks(&[
+        "gh api -X PUT repos/a/b/pulls/3/merge",
+        "gh api --method PUT /repos/a/b/pulls/3/merge -f merge_method=squash",
+        "gh api -X PUT \"repos/a/b/pulls/$number/merge\"",
+        "(gh api -X PUT repos/a/b/pulls/3/merge)",
+        "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
+        "gh api graphql -f id=x -f query='mutation($id: ID!) { mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }'",
+    ]);
+}
+
+#[test]
+fn arming_an_automatic_merge_asks_for_permission() {
+    assert_asks(&[
+        "gh pr merge 3 --auto --squash",
+        "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
+        "gh api graphql -f query='mutation { enqueuePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
+    ]);
+}
+
+#[test]
+fn a_command_that_names_a_merge_and_runs_none_gets_no_question() {
+    assert_unanswered(&[
+        "git commit -m \"docs: say that mergePullRequest asks\"",
+        "grep -rn enablePullRequestAutoMerge docs",
+        "echo repos/a/b/pulls/3/merge",
+        "gh pr create --title x --body \"gh pr merge stays with the contributor\"",
+        "gh pr view 3 --json mergeable,mergeStateStatus",
+        "gh pr checkout merge",
+        "gh pr -R a/merge view 3",
+        "gh api repos/a/b/pulls/3 --jq .mergeable",
+        "gh api repos/a/b/pulls/3/comments",
+    ]);
+}
+
+#[test]
+fn answering_a_review_comment_gets_no_question() {
+    assert_unanswered(&[
+        "gh api repos/a/b/pulls/3/comments/9/replies -f body=done",
+        "gh api -X POST repos/a/b/pulls/3/comments -f body=done -F in_reply_to=9",
+        "gh api repos/a/b/pulls/3/comments/9/replies -f body='merged main and settled the merge conflict'",
+        "gh api repos/a/b/pulls/3/comments/9/replies -f body='the rule is in docs/merge.md'",
+        "gh api repos/a/b/issues/3/comments -f body=done",
+        "gh api graphql -f query='mutation { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: \"x\", body: \"done\"}) { clientMutationId } }'",
+        "gh pr comment 3 --body done",
+    ]);
+}
+
+#[test]
+fn the_bash_guard_keeps_no_file_between_commands() {
+    let tmp = tempfile::tempdir().expect("temporary directory");
+    for command in [
+        "git commit -m x",
+        "git push",
+        "gh pr create --title x",
+        "gh pr merge 3",
+    ] {
+        let input = serde_json::json!({
+            "session_id": "a-session",
+            "hook_event_name": "PreToolUse",
+            "tool_name": "Bash",
+            "tool_use_id": "t1",
+            "tool_input": { "command": command },
+        });
+        let env = [("TMPDIR", tmp.path().as_os_str())];
+        let output = hook_with_env("guard-bash.sh", &input, &env);
+        assert_eq!(output.status.code(), Some(0), "{command}");
+    }
+    let left: Vec<_> = std::fs::read_dir(tmp.path())
+        .expect("temporary directory is read")
+        .collect();
+    assert!(left.is_empty(), "the guard left {left:?}");
 }
 
 #[test]
