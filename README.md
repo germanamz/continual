@@ -44,6 +44,27 @@ tusk claude install       # optional: the Tusk mod for Claude Code sessions
 | `cargo xtask guard` | Changes to existing tests and gates that need a contributor's approval |
 | `cargo xtask attribution --file <msg>` | Rejects AI attribution in a commit message |
 
+## Task sessions
+
+A task can be built by a background Claude Code session in a git worktree and on a branch of
+its own, so that several are built side by side
+([Workflow](docs/workflow.md#task-sessions-and-the-lead)). Run these from the main checkout:
+
+| Command | What it does |
+| --- | --- |
+| `claude --bg --worktree <number>-<slug> --name <number> --permission-mode auto "<prompt>"` | Starts a session in `.claude/worktrees/<number>-<slug>/`, on the new branch `worktree-<number>-<slug>` from `origin/main`, and prints the session's id. The prompt names the ticket by its number. |
+| `claude agents` | Lists the sessions. `claude agents --json --all` prints them for a script, each with its `id`, `name` and `state`, and with `waitingFor` when it waits at a permission prompt. |
+| `claude attach <id>` | Opens a session in this terminal, where a permission prompt is answered. `claude logs <id>` shows its recent output. |
+| `claude --resume <session id> --bg "<what its pull request needs>"` | Resumes a session that finished its turn or was stopped, in its worktree and with its whole conversation. |
+| `claude stop <id>` | Stops a session. Its conversation and its worktree stay. |
+| `claude rm <id>` | Removes a session, and its worktree when that is safe to delete. |
+
+A new worktree brings the Tusk mod and a copy of the Tusk index from the main checkout
+(`.worktreeinclude`), and builds into a `target/` of its own. A worktree that `claude rm` left
+behind goes with `git worktree unlock .claude/worktrees/<number>-<slug>`, then
+`git worktree remove` on the same path, and its branch with
+`git branch -D worktree-<number>-<slug>`.
+
 ## Contributing
 
 Read [CONVENTIONS.md](CONVENTIONS.md). Agents follow [AGENTS.md](AGENTS.md), its short form.

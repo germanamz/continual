@@ -20,11 +20,12 @@ The rules are in [CONVENTIONS.md](../CONVENTIONS.md): the design-document and ti
 - **Planned marker**: the line `> Planned: [<ticket title>](../tickets/<path>.md)` placed where
   a design document describes something not built yet.
 
+- **Task session**: the Claude Code session that builds one task, in a git worktree and on a
+  branch of its own. It stays that task's session until its pull request is merged or closed.
+
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 
 - **Batch**: the tasks a contributor has agents build at the same time.
-- **Task session**: the Claude Code session that builds one task, in a git worktree and on a
-  branch of its own. It stays that task's session until its pull request is merged or closed.
 - **Lead**: the session a contributor talks to about a batch. It proposes the batch, holds the
   sitting, starts the task sessions and resumes them.
 - **Sitting**: the conversation before work starts, in which the contributor settles every
@@ -131,10 +132,6 @@ of each pull request.
 5. **Merge.** Only the contributor merges. Every other open pull request of the batch then
    takes `main` and runs its checks again, since two changes that each pass can fail
    together.
-
-A contributor can also start a task session by hand, with no lead, for one task or for
-several. The rules are the same, and choosing the tasks and holding the sitting are then the
-contributor's own.
 
 ### What an agent decides
 
@@ -340,14 +337,32 @@ the review gate. This repository's `continual.toml` lists only `merge` under the
 
 ### Task sessions and the lead
 
+- A task session is a background Claude Code session started in a worktree of its own,
+  `.claude/worktrees/<number>-<slug>/`, on a new branch, `worktree-<number>-<slug>`, from
+  `main` as the remote holds it. The main checkout's files and branch do not change. The
+  session reads `CLAUDE.md`, the rules and the hooks from its worktree, so every check
+  judges the task's own files: the edit hook formats and checks a file there, the stop hook
+  runs the quick checks there, and a push runs the whole pipeline there, in a `target/` of
+  the worktree's own.
+- A new worktree holds what git tracks. `.worktreeinclude`, read from the main checkout,
+  has Claude Code copy two things that git ignores: the Tusk mod, and the Tusk index, so
+  that the session starts with the digest. Tusk then brings the copy up to date with the
+  worktree's files.
+- A contributor starts a task session with one command, for one task or for several
+  (`README.md`). The prompt names the ticket by its number, and everything else the session
+  needs is in the ticket and the documents. Choosing the tasks and settling their
+  questions first are then the contributor's own.
+- A commit, a push and a pull-request creation run in a task session with no prompt. A
+  merge waits: the session is listed as blocked at a permission prompt until the
+  contributor answers it, however long that takes.
+- A task session does not watch its pull request. A session that is working runs on with
+  nobody attached. Once it has finished its turn, Claude Code stops it after about an hour
+  with nobody attached, and it is resumed, in its worktree and with its whole conversation,
+  when its pull request needs work. A stopped session keeps its worktree until the session
+  is removed.
+
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 
-- A task session is a background Claude Code session started in a worktree of its own, under
-  `.claude/worktrees/`, on a new branch from `main`. It reads `CLAUDE.md`, the rules, the
-  hooks and the Tusk digest from its worktree, so every check judges the task's own files.
-- A task session does not watch its pull request. Once it has finished its turn, Claude Code
-  stops it after about an hour with nobody attached, and it is resumed, with its whole
-  conversation, when its pull request needs work.
 - The lead is an ordinary session that follows the `leading-a-batch` skill, which holds the
   steps of [building several tasks at once](#building-several-tasks-at-once). It watches a
   batch when the contributor types `/loop` in it, and resumes the task sessions whose pull
@@ -377,7 +392,7 @@ the review gate. This repository's `continual.toml` lists only `merge` under the
   the lexical weight of 0.5 taken from Tusk's own measured settings. Without Ollama, structural
   queries still work and semantic ones fail.
 - The session digest pins `VISION.md` and `MEMORY.md` and includes the `ready-tickets` alias,
-  within 9500 bytes.
+  and is cut off at 9500 bytes.
 - `tusk claude install` writes the Tusk mod to `.claude/skills/tusk/`: the MCP server, a
   session-start hook that injects the digest, and an after-edit hook that lists the pages
   naming an edited file. It also approves the MCP server in `.claude/settings.local.json`.
@@ -551,6 +566,23 @@ contributor answered in review is rewritten there as what was asked and what was
   that the history is a log book of the changes with their decisions and their evidence.
   Rejected: GitHub's default, the list of the branch's commit messages, which says what
   each commit did and nothing of what was asked or confirmed.
+- **A task session is resumed, not left watching.** Rejected: each task session polling its
+  pull request, which spends usage on waiting and ends when the session is stopped; and a
+  script scheduled outside Claude Code, which is machinery no current use needs.
+- **A worktree brings the Tusk index with it.** Take a session started in a new worktree
+  with no index. Tusk answers the hook at once with its orientation alone, so the session
+  starts with no digest, and its MCP server then builds the index, which takes most of a
+  minute. With a copy of the main checkout's index, the digest is there from the first
+  message, and bringing the copy up to date with the worktree's files takes under a
+  second. Rejected: building the index before the session starts, which needs a hook where
+  Claude Code creates the worktree and starts the session in one command; and telling each
+  session to ask Tusk for the digest, which leaves the vision out of every first message.
+- **A task session keeps the branch Claude Code names.** The branch is
+  `worktree-<number>-<slug>`, and Claude Code gives no way to name it otherwise. No rule
+  names branches, the squashed commit on `main` carries the pull request's title and not
+  the branch's name, and the number in the name is what says a task is being built.
+  Rejected: renaming the branch to `feat/<slug>` in each session, a step every session
+  would have to take before its first push for a name nothing reads.
 
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 
@@ -564,9 +596,6 @@ contributor answered in review is rewritten there as what was asked and what was
   come back built on the contributor's answers. Rejected: the agent deciding every question
   and flagging it, which turns each answer into rework; and the agent stopping to ask, which
   leaves several sessions waiting on one person.
-- **A task session is resumed, not left watching.** Rejected: each task session polling its
-  pull request, which spends usage on waiting and ends when the session is stopped; and a
-  script scheduled outside Claude Code, which is machinery no current use needs.
 - **A batch holds three tasks at most.** Each task builds and tests in a `target/` of its
   own on one machine. Three is a first number, raised when the machine shows room.
 - **Tasks go on editing the same documents.** The conflicts are small, and the session that
@@ -586,9 +615,8 @@ contributor answered in review is rewritten there as what was asked and what was
   by one. They were made before a merge confirmed a pull request's decisions, and the list
   no longer grows. The contributor could confirm them one by one, or the list could stay
   as it is.
-
-> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
-
-- What Tusk needs in a new worktree. `.tusk/` is not committed, so a worktree starts with no
-  index, and nothing says how long the first one takes or whether the session's digest
-  waits for it.
+- What the digest holds. A session is meant to start with the vision, the memory note and
+  the tasks that are ready to start. `VISION.md` and `MEMORY.md` are 15 KB together and the
+  digest is cut off at 9500 bytes, so a session starts with the vision and a line saying
+  that the digest was cut off
+  ([Fit the memory note and the ready tasks in the digest](../tickets/109-fit-the-memory-note-and-the-ready-tasks-in-the-digest.md)).

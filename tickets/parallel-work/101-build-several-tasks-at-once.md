@@ -109,23 +109,54 @@ For each open question and each decision the agent made, the section gives:
 
 ### A task session
 
+Each point was tried with Claude Code 2.1.346 by
+[Start a task session in a worktree of its own](105-start-a-task-session-in-a-worktree-of-its-own.md),
+and says what was seen.
+
 - It is started with
-  `claude --bg --worktree <number>-<slug> --name <number> --permission-mode auto "<prompt>"`.
-  The worktree is `.claude/worktrees/<number>-<slug>/`, on a new branch from `main` as the
-  remote holds it.
+  `claude --bg --worktree <number>-<slug> --name <number> --permission-mode auto "<prompt>"`,
+  which prints `backgrounded · <id> · <name>`. The worktree is
+  `.claude/worktrees/<number>-<slug>/`, locked, on the new branch `worktree-<number>-<slug>`
+  from `main` as the remote holds it. Claude Code gives no way to name the branch, and a
+  task session keeps the name. The main checkout's files and branch do not change.
 - The prompt names the ticket by its number and says that the sitting's answers are merged.
   Everything else the session needs is in the ticket and the documents (K8).
-- `$CLAUDE_PROJECT_DIR` is the worktree in a session started this way, so the edit and stop
-  hooks check the task's own files. `.claude/settings.local.json` is read from the main
-  checkout, so the approval of the Tusk MCP server holds in every worktree.
-- `.worktreeinclude` lists `.claude/skills/tusk/`, so a new worktree holds the Tusk mod, and
-  `.gitignore` lists `.claude/worktrees/`.
-- Each worktree has a `target/` and a Tusk index of its own, and its first build is a cold
-  one.
+- The edit and stop hooks check the task's own files: the edit hook formats a Rust file in
+  the worktree and reports a finding with the worktree's path, and the stop hook runs the
+  quick checks there and brings the session back when one fails. The hooks are the
+  worktree's own copies, as `main` holds them. `.claude/settings.local.json` is read from
+  the main checkout, so the approval of the Tusk MCP server holds in every worktree. The
+  Tusk tools are loaded a moment after the session starts, not with its first message.
+- `.worktreeinclude` lists `.claude/skills/tusk/` and `.tusk/`, so a new worktree holds the
+  Tusk mod and a copy of the index, and `.gitignore` lists `.claude/worktrees/`. Claude Code
+  reads `.worktreeinclude` from the main checkout's files, whatever `main` holds. With no
+  index, Tusk answers the hook with its orientation alone and the session starts with no
+  digest; building one takes about 40 seconds. With the copy, the digest is there, and a
+  query answers from the worktree's files.
+- The digest holds the vision and is then cut off at its size limit, in a worktree as in
+  the main checkout
+  ([Fit the memory note and the ready tasks in the digest](../109-fit-the-memory-note-and-the-ready-tasks-in-the-digest.md)).
+- Each worktree has a `target/` of its own. A first build of the workspace took 10 seconds
+  and 527 MB, and waited for no lock while another session built beside it.
+- `git add`, `git commit`, `git push` and `gh pr create` run with no prompt. A push runs the
+  `pre-push` hook in the worktree, where git sets `GIT_DIR`: the git commands of `xtask` and
+  of its tests clear it ([Checks: decisions](../../docs/checks.md#decisions)). A merge
+  waits: the session is `blocked`, with `waitingFor` saying "permission prompt", for as
+  long as nobody answers. It waited 45 minutes in the trial.
+- Claude Code refuses a git command that a session in a worktree aims at the main
+  checkout, such as `git -C <main checkout> status`.
+- `claude agents --json --all` prints, for a background session, `id`, `sessionId`, `name`,
+  `kind`, `cwd`, `startedAt`, `state` and, while it lives, `status` and `waitingFor`. The
+  states seen are `working`, `blocked`, `done` and `stopped`. A live session's `cwd` is its
+  worktree, and a stopped one's is the main checkout, so the name is what ties a session to
+  its task.
 - A session that is working runs on with nobody attached. One that has finished its turn is
   stopped after about an hour with nobody attached. It is resumed with
   `claude --resume <session id> --bg "<what its pull request needs>"`, or by a reply from
-  the list that `claude agents` shows.
+  the list that `claude agents` shows. A resumed session keeps its id, its name, its
+  permission mode, its worktree and its conversation.
+- `claude stop <id>` stops a session and keeps its worktree, and `claude rm <id>` removes
+  both.
 - The session sets its ticket to `active` on its branch. `main` does not show that until the
   merge, so the worktree and the open pull request are what say a task is being built.
 

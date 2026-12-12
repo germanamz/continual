@@ -32,7 +32,16 @@ are in the story: [the lead](101-build-several-tasks-at-once.md#the-lead).
   loop does, and an agent cannot start the loop itself.
 - The lead resumes a session by its id. `claude agents --json --all` prints each session's
   `id`, its `name` when one is set, and its `state`. A task session is named with its
-  ticket's number, which is how the lead finds the session of a pull request.
+  ticket's number, which is how the lead finds the session of a pull request. What the
+  list prints was tried, and is in the story's
+  [details of a task session](101-build-several-tasks-at-once.md#a-task-session). Two
+  things there are for the lead: a stopped session's `cwd` is the main checkout and not
+  its worktree, so only the name ties it to its task; and a session that waits at a
+  permission prompt is `blocked`, with `waitingFor` set, which the lead tells the
+  contributor, since a merge is the one thing a task session is made to wait for.
+- A session can start another: one of the trial sessions was started from inside a Claude
+  Code session, with that session's own variables left in its environment, and ran like
+  the two started from a cleared one.
 - The lead opens the pull request with the sitting's answers itself and does not merge it.
   It starts the task sessions on a later turn, once the contributor has merged it.
 - `git worktree remove` refuses a worktree with changes that are not committed. The lead
