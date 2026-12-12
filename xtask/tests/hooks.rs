@@ -229,6 +229,71 @@ fn answering_a_review_comment_gets_no_question() {
     ]);
 }
 
+/// The words after `git` that run `git stash`: alone, and with each subcommand.
+const STASHES: [&str; 7] = [
+    "stash",
+    "stash push",
+    "stash pop",
+    "stash apply",
+    "stash drop",
+    "stash list",
+    "stash show",
+];
+
+fn assert_each_stash_is_blocked(form: impl Fn(&str) -> String) {
+    let commands: Vec<String> = STASHES.iter().map(|stash| form(stash)).collect();
+    let commands: Vec<&str> = commands.iter().map(String::as_str).collect();
+    assert_blocked(&commands);
+}
+
+#[test]
+fn git_stash_is_blocked_alone_and_with_each_subcommand() {
+    assert_each_stash_is_blocked(|stash| format!("git {stash}"));
+    assert_blocked(&[
+        "git stash -u",
+        "git stash push -m wip",
+        "git stash show -p stash@{0}",
+        "git stash clear",
+        "git stash save wip",
+    ]);
+}
+
+#[test]
+fn git_stash_is_blocked_in_every_command_form() {
+    assert_each_stash_is_blocked(|stash| format!("git -C /repo {stash}"));
+    assert_each_stash_is_blocked(|stash| format!("git --no-pager {stash}"));
+    assert_each_stash_is_blocked(|stash| format!("/usr/bin/git {stash}"));
+    assert_each_stash_is_blocked(|stash| format!("(git {stash})"));
+    assert_each_stash_is_blocked(|stash| format!("git fetch origin && git {stash}"));
+}
+
+#[test]
+fn the_block_on_git_stash_says_why_and_what_to_do_instead() {
+    let output = bash("git stash");
+    let message = String::from_utf8_lossy(&output.stderr);
+    for part in [
+        "share one stash",
+        "leave unfinished work in the worktree",
+        "commit before taking main",
+    ] {
+        assert!(message.contains(part), "{part:?} is not in {message:?}");
+    }
+}
+
+#[test]
+fn a_command_that_names_stash_and_runs_none_passes() {
+    assert_unanswered(&[
+        "git add docs/stash.md",
+        "git commit -F stash-notes.txt",
+        "git commit -m \"docs: say that git stash is blocked\"",
+        "git log --grep stash",
+        "git -C stash status",
+        "git diff stash.md",
+        "grep -rn \"git stash\" docs",
+        "echo git stash",
+    ]);
+}
+
 #[test]
 fn the_bash_guard_keeps_no_file_between_commands() {
     let tmp = tempfile::tempdir().expect("temporary directory");

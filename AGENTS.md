@@ -17,6 +17,10 @@ contents into chat. Review comments are not approval: address them, push the fix
 in one line, and stop again. Only the contributor merges a PR or adds the guard approval
 label. A `cargo xtask guard` finding does not stop the work: list each one in the PR.
 
+Never run `git stash`: every worktree of the repository shares one stash, so leave unfinished
+work in the worktree. To bring a branch up to date, commit, then merge `main` into it. Force
+pushes stay blocked.
+
 ## Commands
 
 - `cargo xtask ci`: every check, in CI order. Run it before opening a pull request.
@@ -114,6 +118,8 @@ label. A `cargo xtask guard` finding does not stop the work: list each one in th
 ## Commits and PRs
 
 - Conventional Commits (`feat:`, `fix:`, `docs:`, …); the body says why. `committed` checks them.
+  The one merge commit allowed is `main` merged into a task's branch, with a message of the
+  same form, such as `chore: merge main` (R3).
 - The PR description fills every section of `.github/pull_request_template.md` in detail.
 - No AI attribution in commits, PRs, code or docs.
 

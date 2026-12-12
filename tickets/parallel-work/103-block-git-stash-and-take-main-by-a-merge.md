@@ -5,7 +5,7 @@ blocks: tickets/parallel-work/106-lead-a-batch-of-tasks
 parent: tickets/parallel-work/101-build-several-tasks-at-once
 points: 2
 priority: high
-status: pending
+status: completed
 ---
 
 # Block git stash and take main by a merge

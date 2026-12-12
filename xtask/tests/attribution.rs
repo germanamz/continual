@@ -158,6 +158,48 @@ fn a_range_with_an_attributed_commit_fails() {
     assert!(String::from_utf8_lossy(&bad.stdout).contains(":3: AI attribution"));
 }
 
+/// A task's branch that took the other branch by a merge commit with `message`.
+fn history_with_a_merge(message: &str) -> tempfile::TempDir {
+    let dir = history();
+    git(dir.path(), &["tag", "main-tip"]);
+    git(dir.path(), &["checkout", "--quiet", "-b", "task", "start"]);
+    commit(dir.path(), "feat: b");
+    git(
+        dir.path(),
+        &[
+            "merge",
+            "--quiet",
+            "--no-ff",
+            "--no-verify",
+            "-m",
+            message,
+            "main-tip",
+        ],
+    );
+    dir
+}
+
+#[test]
+fn a_merge_commit_in_a_range_is_read_like_any_other() {
+    let clean = history_with_a_merge("chore: merge main");
+    for range in ["start..HEAD", "HEAD~1..HEAD"] {
+        assert_eq!(
+            xtask(clean.path(), &["--range", range]).status.code(),
+            Some(0),
+            "{range}"
+        );
+    }
+    let attributed = history_with_a_merge("chore: merge main\n\nClaude-Session: x");
+    for range in ["start..HEAD", "HEAD~1..HEAD"] {
+        let bad = xtask(attributed.path(), &["--range", range]);
+        assert_eq!(bad.status.code(), Some(1), "{range}");
+        assert!(
+            String::from_utf8_lossy(&bad.stdout).contains(":3: AI attribution"),
+            "{range}"
+        );
+    }
+}
+
 #[test]
 fn an_unknown_range_exits_2() {
     let dir = history();

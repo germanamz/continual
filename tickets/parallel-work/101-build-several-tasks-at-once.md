@@ -18,10 +18,11 @@ no longer to approving each commit.
 
 [Workflow: building several tasks at once](../../docs/workflow.md#building-several-tasks-at-once),
 [what an agent decides](../../docs/workflow.md#what-an-agent-decides),
-[task sessions and the lead](../../docs/workflow.md#task-sessions-and-the-lead), and the
-planned paragraphs of [the review gate](../../docs/workflow.md#the-review-gate) and of
-[Claude Code settings and hooks](../../docs/workflow.md#claude-code-settings-and-hooks), with
-their [decisions](../../docs/workflow.md#decisions).
+[task sessions and the lead](../../docs/workflow.md#task-sessions-and-the-lead), and
+[the review gate](../../docs/workflow.md#the-review-gate) and
+[Claude Code settings and hooks](../../docs/workflow.md#claude-code-settings-and-hooks), which
+the story's first two tasks built, with their
+[decisions](../../docs/workflow.md#decisions).
 
 ## Details
 
@@ -42,7 +43,10 @@ What the design leaves to the tasks. Each task of the story takes the part it bu
 - `review-wave.sh` goes, with its three entries in the settings (`PostToolUse`,
   `PostToolUseFailure` and `UserPromptSubmit`).
 - `committed.toml` allows merge commits, for `main` merged into a task's branch. The merge
-  commit's message follows R3 like any other.
+  commit's message follows R3 like any other. `committed` holds it to that: git's own
+  message, "Merge branch 'main' into …", fails the commit-msg hook and the `commits` check,
+  so a session takes `main` with a message of its own, as in
+  `git merge origin/main -m "chore: merge main"`.
 - The tests of `xtask/tests/hooks.rs` that pin the waves and the prompts change with the
   hook. That is a guarded change this story asks for, and each pull request lists the tests
   it changes.

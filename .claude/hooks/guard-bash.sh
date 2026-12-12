@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # PreToolUse hook for Bash. Blocks commands that skip the project's checks or that
-# only a contributor may run, and asks the contributor before a pull request is
-# merged, whatever form the command takes. It answers nothing for a commit, a push
-# or a pull-request creation, so Claude Code's permission rules decide, and it keeps
-# nothing between one command and the next. See AGENTS.md. Written for bash 3.2, the
-# version macOS ships.
+# only a contributor may run, blocks git stash, which every worktree shares, and
+# asks the contributor before a pull request is merged, whatever form the command
+# takes. It answers nothing for a commit, a push or a pull-request creation, so
+# Claude Code's permission rules decide, and it keeps nothing between one command
+# and the next. See AGENTS.md. Written for bash 3.2, the version macOS ships.
 set -euo pipefail
 set -f
 
@@ -20,6 +20,11 @@ runs_gh_api=false
 
 block() {
   echo "Blocked: $1. Fix the cause instead, or stop and report to the contributor (AGENTS.md)." >&2
+  exit 2
+}
+
+block_stash() {
+  echo "Blocked: all the worktrees of a repository share one stash, so one session could take the changes another put away. Do not run git stash: leave unfinished work in the worktree, and commit before taking main (AGENTS.md)." >&2
   exit 2
 }
 
@@ -84,6 +89,7 @@ check_git() {
   case "$subcommand" in
     commit) check_commit ${rest[@]+"${rest[@]}"} ;;
     push) check_push ${rest[@]+"${rest[@]}"} ;;
+    stash) block_stash ;;
   esac
 }
 

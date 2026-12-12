@@ -45,7 +45,9 @@ story: [a task session](101-build-several-tasks-at-once.md#a-task-session).
 - `stop-checks.sh` and `after-edit.sh` work from `$CLAUDE_PROJECT_DIR`.
 - Which `gh` commands a session needs allowed to run with nobody watching is found here
   ([Move the review to the pull request](102-move-the-review-to-the-pull-request.md) allows
-  the plain forms of `git add`, `git commit`, `git push` and `gh pr create`).
+  the plain forms of `git add`, `git commit`, `git push` and `gh pr create`). A session that
+  takes `main` also runs `git fetch` and `git merge`, which the settings do not name, so
+  whether they run with no prompt in a background session is tried here too.
 - That task tested the hook alone, as a script. It did not try the settings in a session:
   whether the allowed forms run with no prompt, and what a session with nobody attached does
   when the hook asks. The hook asks for any command that runs `gh api` and whose text holds
