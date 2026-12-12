@@ -11,7 +11,7 @@ status: pending
 ## Goal
 
 Keep the rule file that every agent session loads short enough to be followed. `AGENTS.md`
-is 145 lines, and its design gives about 100, so that agents follow the repository's rules
+is 146 lines, and its design gives about 100, so that agents follow the repository's rules
 consistently ([vision](../VISION.md)).
 
 ## Design
@@ -23,8 +23,8 @@ The planned line on the size of `AGENTS.md` in
 
 - The research behind the conventions gives "about 60–100 lines" for a root `AGENTS.md`
   and "under 200 lines" for a `CLAUDE.md`, saying that longer files reduce adherence.
-  `CLAUDE.md` imports `AGENTS.md` and adds 26 lines of its own, so a session loads 171.
-- "What you decide" is 22 of those lines. Its wording was tried three times on a fresh agent
+  `CLAUDE.md` imports `AGENTS.md` and adds 26 lines of its own, so a session loads 172.
+- "What you decide" is 23 of those lines. Its wording was tried three times on a fresh agent
   with ten cases, and each phrase that was added answered a case the agent had been unsure
   of, so a shorter form is tried the same way before it replaces this one.
 - The file was 124 lines before the story "Build several tasks at once". Its tasks added

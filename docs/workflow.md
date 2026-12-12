@@ -156,13 +156,15 @@ The contributor settles:
 The agent settles everything else, such as the shapes inside one crate, names, the wording
 of messages and how tests are built. It also settles a question of the list above when
 `VISION.md`, `CONVENTIONS.md`, a design document or an earlier answer of the contributor
-already points one way, and it names what it followed. They point one way when those that
-bear on the question give one answer. An answer the contributor gave of a like case bears
-on it, and so does what a design document leaves out of a list it gives in full. When two
-of them give different answers, the question is the contributor's (5). The agent picks by
-these goals, for its own decisions and for its best answer to a question of the
-contributor's alike, taking the first that tells the ways apart. The goals pick an answer:
-they do not make a question the agent's.
+already points one way, and it names what it followed. They point one way when one of them
+answers the question, for this case or for a like one, and none of them answers it another
+way. What a design document leaves out of a list it gives in full is an answer too. When
+two of them answer differently, the question is the contributor's (5).
+
+Where nothing answers a question outright, the agent weighs the ways by these goals, taking
+the first that tells them apart. It weighs its own decisions so, and its best answer to a
+question of the contributor's. Weighing picks an answer: it never makes a question of the
+list the agent's.
 
 1. What the vision says Continual does.
 2. The contributor's earlier answers, such as: Continual reports a mistake and does not work
@@ -179,54 +181,61 @@ missing version, and nothing ranks the two (5). What `version = "latest"` means,
 settles: a pin that is no version is the repository's mistake, and the contributor's
 earlier answers say that such a mistake is reported.
 
-Each decision the agent makes is written under Decisions in the area's design document, with
-the ways it rejected, and explained first in the pull request. Merging the pull request
-confirms it. A decision, here, is a choice a design document records: one that settles a
-question of the list above, or that changes what the design says. A name, a shape inside
-one crate or the layout of a test is not one.
+Each decision the agent makes is explained first in the pull request, and merging the pull
+request confirms it. A decision, here, is one of two things. The first is a choice that
+settles a question of the list above or changes what the design says: it is also written
+under Decisions in the area's design document, with the ways it rejected. The second is a
+reading the agent settled where a ticket, the design or a rule read two ways. A name, a
+shape inside one crate or the layout of a test is neither.
 
 A question of the contributor's that is known when a task is chosen is settled with the
 contributor before the work starts, in the sitting when the task is part of a batch
 ([building several tasks at once](#building-several-tasks-at-once)). One the agent meets,
-in the ticket or while building, does not stop it: it finishes the task on its best answer,
-within the task, and opens the pull request as a draft, with the question first in its
-description. Nothing merges before the contributor answers there, and the agent reworks
-what the answer changes.
+in the ticket or while building, does not stop it: it finishes the task on its best answer
+and opens the pull request as a draft, with the question first in its description. The best
+answer is built in full, a changed port or a new crate included, since nothing merges
+before the contributor answers there. Until then the question stands under Open questions
+in the area's design document with the answer that is built, and under "Carried over" in
+any other ticket that depends on it. The agent reworks what the answer changes.
 
 The agent acts on a doubt before it flags it. What it does not know, it tries: it runs the
 command, builds the case or reads the source, in a scratch repository or a throwaway pull
-request when that is what it takes, or it reads what CI shows on its own pull request and
-writes what it saw. What reads two ways, it settles by the rules and by the goals above,
-and lists as a decision. Only what is left after that is flagged: an unknown, such as what
-only another person or a machine out of the agent's reach can show, or an ambiguity, a
-place where the ticket, the design or a rule reads two ways and none of the goals tells the
-readings apart.
+request when that is what it takes. For what only CI can show, it opens its pull request,
+as a draft when the change's correctness rests on it, reads the result, writes what it saw
+under the evidence and marks the pull request ready. What reads two ways, it settles by the
+rules and by the goals above, and lists as a decision. Only what is left after that is
+flagged: an unknown, such as what only another person or a machine out of the agent's reach
+can show, or an ambiguity, a place where the ticket, the design or a rule reads two ways
+and none of the goals tells the readings apart.
 
 The pull request says first what the contributor answers and confirms. Its description
 starts with a section of its own for the open questions, the unknowns, the ambiguity, the
 decisions the agent made and the guard's findings, and the line the agent says when the
 pull request is open counts them. The section is never left out: a heading with nothing
-under it says so. An open question makes the pull request a draft, and so do a blocker and
-an unknown that the change's correctness rests on. Nothing else does, and once what made it
-a draft is settled, the agent rewrites the item and marks the pull request ready.
+under it says so. A blocker, an open question, or an unknown that the change's correctness
+rests on makes the pull request a draft, and nothing else does. Once what made it a draft
+is settled, the agent rewrites the item and marks the pull request ready.
 
 The description explains each question and each decision in full, so that the contributor
 answers from it alone: the problem as an example, every way the agent weighed with its
 costs, the way it built and why, what in the change rests on it, and what the contributor is
 asked to do. A line that only names the question is not enough.
 
-What the agent cannot build past also ends in a draft pull request, with what is built so
-far and the blocker first in its description: a check that fails because of a problem
-outside the change, a dependency that cannot be verified, or a test that conflicts with the
-requirement (G7). These three are the blockers, and nothing else is one. The agent builds
-what a blocker leaves free and fixes nothing outside its change. What an existing test
-expects is the one question of the list that the agent builds no answer to: its best answer
-never changes it (G5), so a test that looks wrong, or that the task would need to expect
-something else, stays as it is and is a blocker. The draft may hold the behaviour the task
-asks for with that test failing, as the evidence. One edit to an existing test is the
-agent's to make: an edit that only lets the test compile, such as a line added where a
-record gained a field. The agent names each site in the pull request, where the guard
-reports it.
+A blocker is what keeps a task from being done and is not the agent's to remove: a check
+that fails because of a problem outside the change, a dependency that cannot be verified,
+or a test that conflicts with the requirement (G7). These three are the blockers, and
+nothing else is one. A blocker ends in a draft pull request too, with the blocker first in
+its description, before the headings of its first section: the agent builds everything
+else, fixes nothing outside its change, and the contributor says what becomes of the
+blocker.
+
+What an existing test expects is the one question of the list that the agent builds no
+answer to: nothing it builds changes it (G5). A test that looks wrong, or that the task
+would need to expect something else, stays as it is and is a blocker. The agent builds the
+behaviour the task asks for and leaves that test failing in the draft, as the evidence. One
+edit to an existing test is the agent's to make: an edit that only lets the test compile,
+such as a line added where a record gained a field. The agent names each site in the pull
+request, under the guard's findings, where the guard reports it.
 
 ## Design
 

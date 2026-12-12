@@ -1,6 +1,6 @@
 ## Open questions, unknowns, ambiguity and decisions
 
-<!-- First in the description and never left out (G13). Write "None" under a heading with nothing to say, so that an empty one is a statement. Before listing an unknown, try it; before listing an ambiguity, settle it by the rules and the goals. Keep this section true until the merge: when the contributor answers, rewrite the item as what was asked and what was answered, since the merged description is the commit on main. -->
+<!-- First in the description and never left out (G13). Write "None" under a heading with nothing to say, so that an empty one is a statement. Before listing an unknown, try it; before listing an ambiguity, settle it by the rules and the goals. Keep this section true until the merge: when the contributor answers, rewrite the item as what was asked and what was answered, since the merged description is the commit on main. A blocker (G7) goes here, before the first heading: what blocks the task, the evidence, and what is built so far. -->
 
 ### Open questions
 

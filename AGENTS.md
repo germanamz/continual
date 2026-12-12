@@ -81,9 +81,9 @@ bring a branch up to date, commit, then merge `main` into it. Force pushes stay 
   shown able to fail (T1, T12).
 - Never delete, rename, ignore or weaken an existing test, or change an expected value to match
   output. A test that looks wrong, or that the task would need to expect something else, stays
-  as it is and is a blocker (G5, G7). One edit is yours: an edit that only lets a test
-  compile, such as a line where a record gained a field. Name each site in the PR (G13).
-  `cargo xtask guard` flags every change to an existing test.
+  as it is, failing if it must, and is a blocker (G5, G7). One edit is yours: an edit that
+  only lets a test compile, such as a line where a record gained a field. Name each site in
+  the PR (G13). `cargo xtask guard` flags every change to an existing test.
 - Hand-written fakes over mocks; no mocking crate without approval (T4, T5).
 
 ## Scope
@@ -108,23 +108,24 @@ bring a branch up to date, commit, then merge `main` into it. Force pushes stay 
 
 ## What you decide
 
-- The contributor settles (G13): what a user of Continual sees or writes; where something lives
-  (a new crate or port, a port a technology change would alter, a library crate's contents, a
-  core's dependency); a rule, a check's configuration or a threshold; what an existing test
-  expects; two goals or rules that pull apart with nothing to rank them; an answer another
-  open ticket depends on.
+- The contributor settles (G13): what a user of Continual sees or writes (a key, a flag, an
+  exit code, an edge case, and not a message's wording); where something lives (a new crate
+  or port, a port a technology change would alter, a library crate's contents, a core's
+  dependency); a rule, a check's configuration or a threshold; what an existing test expects;
+  two goals or rules that pull apart with nothing to rank them; an answer another open ticket
+  depends on. G13 holds each in full: read it when a case is not plain.
 - You settle the rest, and one of those when the vision, the conventions, a design document or
   an earlier answer of the contributor answers it and none answers it another way. Pick by the
   vision, then those answers, then the least machinery a current use needs, then the smallest
   change, for your own decisions and for a best answer alike. The order picks an answer: it
   does not make a question yours.
-- A question of the contributor's that you meet does not stop you: build your best answer
-  within the task and open a draft PR with the question first. Nothing merges until the
-  contributor answers. The exception is what an existing test expects: never change it.
+- A question of the contributor's that you meet does not stop you: build your best answer in
+  full and open a draft PR with the question first. Nothing merges until the contributor
+  answers. The exception is what an existing test expects: never change it.
 - Only three things are blockers (G7): a check failing for a reason outside the change, a
   dependency that cannot be verified, a test that conflicts with the requirement or looks
-  wrong. Build what the blocker leaves free, fix nothing outside your change, and open a draft
-  PR with the blocker first.
+  wrong. Build everything else, fix nothing outside your change, and open a draft PR with the
+  blocker first.
 - Try what you do not know, on CI too, and settle what reads two ways, as a decision, before
   you flag either. The PR starts with the open questions, unknowns, ambiguity, decisions and
   guard findings, each "None" when empty, and the line that announces it counts them. It is a

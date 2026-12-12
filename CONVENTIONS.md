@@ -350,7 +350,7 @@ W6 in the doc is specific to Go and does not apply.
 | G4 | Clean up only files the change already touches, preserving behaviour, within about 10% of the diff or one separate commit (D16). | A | review |
 | G5 | Never delete, skip, ignore or weaken a test or assertion, or edit an expected value to match output. If a test looks wrong, stop and report with evidence. | A | `cargo xtask guard` |
 | G6 | Never special-case test inputs or the test environment. | A | review; `cargo xtask mutants` |
-| G7 | Never work around what a task cannot build past. It ends in a draft pull request that holds what is built so far, with the blocker first in its description (G13), and that pull request is the report wherever a rule says to stop and report. Three things are blockers: a check that fails because of a problem outside the change; a dependency that cannot be verified; and a test that conflicts with the requirement, or a fix that needs an existing test to expect something else (G5). Whatever else seems to stop the work is a question, and G13 says whose: a technology change that needs core or port changes, a new driven port with no external actor, a rule with no clear owner. | A | review |
+| G7 | Never work around a blocker: what keeps a task from being done and is not the agent's to remove. It ends in a draft pull request that holds everything else the task builds, with the blocker first in its description (G13), and that pull request is the report wherever a rule says to stop and report. Three things are blockers: a check that fails because of a problem outside the change; a dependency that cannot be verified; and a test that conflicts with the requirement, or a fix that needs an existing test to expect something else (G5). Whatever else seems to stop the work is a question, and G13 says whose: a technology change that needs core or port changes, a new driven port with no external actor, a rule with no clear owner. | A | review |
 | G8 | Add a dependency only with a stated reason and a version checked with `cargo add`. | A | `cargo deny`, `cargo machete`, review |
 | G9 | Never bypass checks: no `--no-verify`, no disabled hooks, no `#[allow]`, no loosened thresholds without approval. | A | Claude Code hooks; `allow_attributes`; `cargo xtask guard` |
 | G10 | Do not add docs or comments to code you did not change, or helpers and flexibility the task does not need. | A | review |
@@ -378,13 +378,15 @@ The contributor settles:
 The agent settles everything else, such as the shapes inside one crate, names, the wording
 of messages and how tests are built. It also settles a question of the list above when
 `VISION.md`, this file, a design document or an earlier answer of the contributor already
-points one way, and it names what it followed. They point one way when those that bear on
-the question give one answer. An answer the contributor gave of a like case bears on it,
-and so does what a design document leaves out of a list it gives in full. When two of them
-give different answers, the question is the contributor's (5). The agent picks by these
-goals, for its own decisions and for its best answer to a question of the contributor's
-alike, taking the first that tells the ways apart. The goals pick an answer: they do not
-make a question the agent's.
+points one way, and it names what it followed. They point one way when one of them answers
+the question, for this case or for a like one, and none of them answers it another way.
+What a design document leaves out of a list it gives in full is an answer too. When two of
+them answer differently, the question is the contributor's (5).
+
+Where nothing answers a question outright, the agent weighs the ways by these goals,
+taking the first that tells them apart. It weighs its own decisions so, and its best answer
+to a question of the contributor's. Weighing picks an answer: it never makes a question of
+the list the agent's.
 
 1. What the vision says Continual does.
 2. The contributor's earlier answers, such as: Continual reports a mistake and does not work
@@ -394,40 +396,46 @@ make a question the agent's.
 
 What follows from the two lists:
 
-- **A decision the agent makes** is written under Decisions in the area's design document,
-  with the ways it rejected, and explained in the pull request. Merging the pull request
-  confirms it. A decision, here, is a choice the design document records: one that settles
-  a question of the list above, or that changes what the design says. A name, a shape
-  inside one crate or the layout of a test is not one.
+- **A decision the agent makes** is explained in the pull request, and merging the pull
+  request confirms it. A decision, here, is one of two things. The first is a choice that
+  settles a question of the list above or changes what the design says: it is also written
+  under Decisions in the area's design document, with the ways it rejected. The second is
+  a reading the agent settled where a ticket, the design or a rule read two ways. A name, a
+  shape inside one crate or the layout of a test is neither.
 - **A question of the contributor's** that is known when a task is chosen is settled with
   the contributor before the work starts. One the agent meets, in the ticket or while
-  building, does not stop it: it finishes the task on its best answer, within the task,
-  and opens the pull request as a draft, with the question first in its description.
-  Nothing merges before the contributor answers there, and the agent reworks what the
-  answer changes.
-- **A blocker** is what no best answer builds past. It ends in a draft pull request too,
-  with what is built so far and the blocker first: the agent builds what the blocker leaves
-  free and fixes nothing outside its change. G7 names the three, and nothing else is
-  one. What used to stop the work and is not among them is a question of the second kind,
-  where something lives: a technology change that needs a core or a port changed (P9), a
-  driven port with no external actor (P4), a rule with no clear owner, a library crate
-  gaining what no ticket names (H8), and a diff that adds a crate or a port or crosses a
-  boundary (G3).
+  building, does not stop it: it finishes the task on its best answer and opens the pull
+  request as a draft, with the question first in its description. The best answer is built
+  in full, a changed port or a new crate included, since nothing merges before the
+  contributor answers there. Until then the question stands under Open questions in the
+  area's design document with the answer that is built, and under "Carried over" in any
+  other ticket that depends on it (K10). The agent reworks what the answer changes.
+- **A blocker** is what keeps a task from being done and is not the agent's to remove. It
+  ends in a draft pull request too, with the blocker first, before the headings of the
+  description's first section: the agent builds everything else, fixes nothing outside its
+  change, and the contributor says what becomes of the blocker. G7 names the three, and
+  nothing else is one. What used to stop the work and is not among them is a question of the
+  second kind, where something lives: a technology change that needs a core or a port
+  changed (P9), a driven port with no external actor (P4), a rule with no clear owner, a
+  library crate gaining what no ticket names (H8), and a diff that adds a crate or a port
+  or crosses a boundary (G3).
 - **What an existing test expects** is the one question of the list that the agent builds
-  no answer to: its best answer never changes it (G5). A test that looks wrong, or that the
-  task would need to expect something else, stays as it is and is a blocker (G7). The draft
-  may hold the behaviour the task asks for with that test failing: the failing test is the
-  evidence. One edit
-  to an existing test is the agent's to make: an edit that only lets the test compile, such
-  as a line added where a record gained a field. The agent makes it and names each site in
-  the pull request, where the guard reports it (R2).
+  no answer to: nothing it builds changes it (G5). A test that looks wrong, or that the
+  task would need to expect something else, stays as it is and is a blocker (G7). The agent
+  builds the behaviour the task asks for and leaves that test failing in the draft: the
+  failing test is the evidence. One edit to an existing test is the agent's to make: an
+  edit that only lets the test compile, such as a line added where a record gained a field.
+  The agent makes it and names each site in the pull request, under the guard's findings,
+  where the guard reports it (R2).
 - **The agent acts on a doubt before it flags it.** What it does not know, it tries: it runs
   the command, builds the case or reads the source, in a scratch repository or a throwaway
-  pull request when that is what it takes, or it reads what CI shows on its own pull request
-  and writes what it saw. What reads two ways, it settles by the rules and by the goals
-  above, and lists as a decision. Only what is left after that is flagged: an unknown, such
-  as what only another person or a machine out of the agent's reach can show, or an
-  ambiguity, two readings that none of the goals tells apart.
+  pull request when that is what it takes. For what only CI can show, it opens its pull
+  request, as a draft when the change's correctness rests on it, reads the result, writes
+  what it saw under the evidence and marks the pull request ready. What reads two ways, it
+  settles by the rules and by the goals above, and lists as a decision. Only what is left
+  after that is flagged: an unknown, such as what only another person or a machine out of
+  the agent's reach can show, or an ambiguity, two readings that none of the goals tells
+  apart.
 - **The pull request says first what the contributor answers and confirms.** Its
   description starts with a section of its own, never left out, with a heading each for the
   open questions, the unknowns, the ambiguity, the decisions the agent made and the guard's
@@ -436,11 +444,11 @@ What follows from the two lists:
   that the contributor answers from the description alone: the problem as an example, every
   way the agent weighed with its costs, the way it built and why, what in the change rests
   on it, and what the contributor is asked to do. An unknown or an ambiguity says what
-  rests on it and what would show it wrong. An open question, or an unknown that the
-  change's correctness rests on, makes the pull request a draft, as a blocker does, and
-  nothing else does. Once what made it a draft is settled, the agent rewrites the item and
-  marks the pull request ready. The one line the agent says when the pull request is open
-  (R1) counts them, such as "draft: 1 open question, 2 unknowns".
+  rests on it and what would show it wrong. A blocker, an open question, or an unknown that
+  the change's correctness rests on makes the pull request a draft, and nothing else does.
+  Once what made it a draft is settled, the agent rewrites the item and marks the pull
+  request ready. The one line the agent says when the pull request is open (R1) counts
+  them, such as "draft: 1 open question, 2 unknowns" or "draft: 1 blocker".
 
 A ticket written before this rule may say to ask the contributor before an edit that only
 lets a test compile, or that a task settles a question with the contributor. Read the first
