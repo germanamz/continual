@@ -18,6 +18,16 @@ Let a repository without a hook manager run its git events: `continual install g
 
 [Pipeline: events](../../../docs/pipeline.md#events).
 
+## Carried over
+
+- A hook that git starts in a linked worktree hands its children `GIT_DIR`, so a tool that
+  runs git in another directory acts on the repository being pushed. The question of what
+  Continual does about it is open in
+  [Pipeline: open questions](../../../docs/pipeline.md#open-questions). The task that
+  started task sessions in worktrees met it with `cargo xtask ci` under lefthook's
+  `pre-push`: a refused push left commits and a tag in the real repository and marked it
+  bare.
+
 ## Behaviours to test
 
 - `continual install git` writes a hook for each git event the configuration maps, into the
