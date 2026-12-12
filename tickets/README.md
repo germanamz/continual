@@ -21,6 +21,9 @@ task can start when no open ticket blocks it or its story.
 tickets/
 ├── README.md
 ├── 098-let-a-step-name-the-exit-codes-that-do-not-fail-it.md    a task outside any epic
+├── parallel-work/                                               a story outside any epic
+│   ├── 101-build-several-tasks-at-once.md                       the story
+│   └── …                                                        its tasks
 └── first-release/
     ├── epic.md                                                  the epic
     ├── 0-cores/
@@ -32,6 +35,9 @@ tickets/
     ├── 3-built-in-checks/
     └── …
 ```
+
+A story outside any epic has a folder of its own at the top of `tickets/`, named for its
+area, with no number.
 
 ## Numbers
 

@@ -23,6 +23,16 @@ The rules are in [CONVENTIONS.md](../CONVENTIONS.md): the design-document and ti
 - **Wave**: the stretch after a contributor approves a commit or push, in which later commits
   and pushes run without asking until the contributor's next message.
 
+> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
+
+- **Batch**: the tasks a contributor has agents build at the same time.
+- **Task session**: the Claude Code session that builds one task, in a git worktree and on a
+  branch of its own. It stays that task's session until its pull request is merged or closed.
+- **Lead**: the session a contributor talks to about a batch. It proposes the batch, holds the
+  sitting, starts the task sessions and resumes them.
+- **Sitting**: the conversation before work starts, in which the contributor settles every
+  question that is theirs to settle.
+
 ## Behaviour
 
 ### From idea to merged change
@@ -82,6 +92,113 @@ The full rule is R1. In practice:
 - These commands are always blocked: `--no-verify` on a commit or a push, `-n` on a commit,
   changes to `core.hooksPath`, `LEFTHOOK=0` or `LEFTHOOK_EXCLUDE`, `lefthook uninstall`, force
   pushes, and any command naming the guard approval label.
+
+> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
+
+The review moves to the pull request. An agent commits, pushes, opens a pull request and
+pushes fixes to it without asking, in every session. When the pull request is open, the
+agent says so in one line with its link, and stops. Review comments are still not approval:
+the agent addresses them, pushes, says so in one line, and stops again.
+
+- Only the contributor merges, and only the contributor adds the guard approval label. Claude
+  Code asks before a merge.
+- A guard finding does not stop the agent. It lists each finding in the pull request, and
+  the guard's check in CI fails until the contributor adds the label.
+- `git stash` is always blocked. All the worktrees of a repository share one stash, so one
+  session could take the changes another put away.
+- A branch is brought up to date by merging `main` into it. Force pushes stay blocked.
+
+### Building several tasks at once
+
+> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
+
+A contributor has several agents build tasks at the same time. Each task has a session, a
+worktree and a branch of its own and ends in a pull request of its own, so no agent works in
+another's files. The contributor's part is the sitting before the batch starts and the review
+of each pull request.
+
+1. **Choose.** The lead proposes a batch from the tasks that are ready to start: three at
+   most, none already being built, and no two that overlap, as two tasks do that change the
+   same port or the same section of a design document. The contributor changes the batch as
+   they like.
+2. **Settle.** In the sitting, the lead brings the contributor every question of the batch's
+   tickets that is theirs to settle ([what an agent decides](#what-an-agent-decides)), each as
+   an example of the problem, a table of the ways to settle it with their costs, and a
+   suggestion. The answers reach `main` in a pull request of their own before the tasks
+   start, since a task starts from what is merged (K9).
+3. **Start.** The lead starts one task session for each task. Each builds its task as any
+   session does and opens its pull request.
+4. **Review.** The contributor reviews each pull request on GitHub. A pull request with new
+   review comments, a failed check or a branch behind `main` has its task session resumed,
+   with its whole conversation: the agent answers each comment, pushes its fixes and takes
+   `main`. The lead resumes the session when the contributor has left the lead watching the
+   batch, and the contributor does otherwise.
+5. **Merge.** Only the contributor merges. Every other open pull request of the batch then
+   takes `main` and runs its checks again, since two changes that each pass can fail
+   together.
+
+A contributor can also start a task session by hand, with no lead, for one task or for
+several. The rules are the same, and choosing the tasks and holding the sitting are then the
+contributor's own.
+
+### What an agent decides
+
+> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
+
+An agent that builds a task meets questions the design does not answer. Some are the
+contributor's to settle, and the agent settles the rest by research. This holds in every
+session, whether a contributor is in the conversation or not.
+
+The contributor settles:
+
+1. What someone using Continual sees or writes: a key of `continual.toml` and what it means, a
+   flag, an exit code, what Continual does with an edge case.
+2. Where something lives: a new crate or port, anything added to a library crate, a new
+   dependency of a core.
+3. A rule, the configuration of a check, or a threshold.
+4. An existing test that would expect another behaviour.
+5. Two goals or two rules that pull apart, with nothing that ranks them.
+6. An answer that another open ticket depends on too.
+
+The agent settles everything else, such as the shapes inside one crate, names, the wording
+of messages and how tests are built. It also settles a question of the list above when
+`VISION.md`, `CONVENTIONS.md`, a design document or an earlier answer of the contributor
+already points one way, and it names what it followed. It picks by these goals, taking the
+first that tells the ways apart:
+
+1. What the vision says Continual does.
+2. The contributor's earlier answers, such as: Continual reports a mistake and does not work
+   around it, and an error says enough for its reader to find the root cause.
+3. The least machinery a current use needs.
+4. The smallest change to existing code.
+
+Each decision the agent makes is written under Decisions in the area's design document, with
+the ways it rejected, and explained first in the pull request. Merging the pull request
+confirms it.
+
+A question of the contributor's that is known before the work starts is settled in the
+sitting. One that shows up while the task is built does not stop the agent: it finishes the
+task on its best answer and opens the pull request as a draft, with the question first in
+its description. The contributor answers there, and the task session reworks what the answer
+changes.
+
+The pull request flags loudly what the agent does not know and what it found ambiguous.
+Its description starts with a section of its own for the open questions, the unknowns, the
+ambiguity and the decisions the agent made, and the line the agent says when the pull
+request is open counts them. An unknown is what the agent could not verify, assumed or did
+not test. An ambiguity is a place where the ticket, the design or a rule reads two ways,
+with the reading the agent built. The section is never left out: with nothing to flag, it
+says so.
+
+The description explains each question and each decision in full, so that the contributor
+answers from it alone: the problem as an example, every way the agent weighed with its
+costs, the way it built and why, what in the change rests on it, and what the contributor is
+asked to do. A line that only names the question is not enough.
+
+What the agent cannot build past also ends in a draft pull request, with what is built so
+far and the blocker first in its description: a check that fails because of a problem
+outside the change, a dependency that cannot be verified, or a test that conflicts with the
+requirement (G7). An agent's best answer never changes what an existing test expects (G5).
 
 ## Design
 
@@ -172,6 +289,36 @@ These scripts are replaced by Continual's own [harness mod](harness.md), install
 `continual install claude` and configured in `continual.toml`, once a pinned release holds
 the review gate. The mod keeps no state between hook calls, so waves end with the scripts:
 every commit and push then asks ([Harness](harness.md#the-review-gate)).
+
+> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
+
+With the review on the pull request, `guard-bash.sh` no longer asks before a commit, a push
+or a pull-request creation. It asks before a merge and blocks `git stash` with the other
+bypasses, and `review-wave.sh` goes with the waves. The mod that replaces the scripts then
+asks before a merge alone.
+
+### Task sessions and the lead
+
+> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
+
+- A task session is a background Claude Code session started in a worktree of its own, under
+  `.claude/worktrees/`, on a new branch from `main`. It reads `CLAUDE.md`, the rules, the
+  hooks and the Tusk digest from its worktree, so every check judges the task's own files.
+- A task session does not watch its pull request. Once it has finished its turn, Claude Code
+  stops it after about an hour with nobody attached, and it is resumed, with its whole
+  conversation, when its pull request needs work.
+- The lead is an ordinary session that follows the `leading-a-batch` skill, which holds the
+  steps of [building several tasks at once](#building-several-tasks-at-once). It watches a
+  batch when the contributor types `/loop` in it, and resumes the task sessions whose pull
+  requests need work.
+- The lead writes no record of a batch. The open pull requests and the worktrees, each named
+  with its ticket's number, say what is being built.
+- Tasks of one batch still edit the same files, such as the Decisions and the Open questions
+  of a design document and the "Carried over" of a later ticket. The pull request that
+  merges second conflicts there, and its task session settles the conflict when it takes
+  `main`.
+- `MEMORY.md` does not list the decisions agents made. A pull request explains its own, and
+  its merge confirms them.
 
 ### Tusk
 
@@ -264,6 +411,46 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   contributor runs `tusk claude install` anyway to approve the MCP server.
 - **`tusk doctor` is not in CI**, since CI would need Tusk and Ollama installed.
 
+> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
+
+- **The review happens on the pull request, in every session.** Several agents cannot each
+  wait at a prompt for one contributor, and a pull request is something whole to review: the
+  change, its evidence and its questions in one place. Rejected: keeping the prompts for the
+  sessions a contributor watches, which gives one hook two behaviours and the rules two
+  texts.
+- **One background session for each task, started by a lead.** Such a session is a session
+  like any other: it reads the rules and runs the hooks from its own worktree, and it
+  outlives the lead. Rejected: subagents of the lead, which do not run the stop checks or
+  read the rules from their own worktree; cloud sessions, which have no Tusk; and sessions
+  started only by hand, which leave choosing the batch and laying out the questions to the
+  contributor each time. Starting one by hand stays possible.
+- **The contributor's questions are settled before a batch starts**, so the pull requests
+  come back built on the contributor's answers. Rejected: the agent deciding every question
+  and flagging it, which turns each answer into rework; and the agent stopping to ask, which
+  leaves several sessions waiting on one person.
+- **A question met while building is built on the agent's best answer.** Something that
+  runs is better to reason from than a question alone, and a wrong pick costs one round of
+  rework on a task of 3 points at most. It works only when the pull request explains the
+  question in full. Rejected: stopping at the question; and stopping only when a contributor
+  is in the conversation, which gives the rule two modes that an agent must tell apart.
+- **What is the contributor's follows what the contributor has kept so far**: what a user of
+  Continual sees, where things live, the rules, and what binds more than one task. The goals
+  an agent picks by are ranked, so two agents that meet the same question pick the same way.
+- **A task session is resumed, not left watching.** Rejected: each task session polling its
+  pull request, which spends usage on waiting and ends when the session is stopped; and a
+  script scheduled outside Claude Code, which is machinery no current use needs.
+- **A branch takes `main` by a merge.** Rejected: a rebase and a force push, which needs an
+  exception to the block on force pushes and rewrites a branch under review.
+- **`git stash` is blocked, not advised against.** The gate lives in hooks so that it holds
+  when an agent forgets the rule, and the cost of forgetting this one is another session's
+  work.
+- **A batch holds three tasks at most.** Each task builds and tests in a `target/` of its
+  own on one machine. Three is a first number, raised when the machine shows room.
+- **Tasks go on editing the same documents.** The conflicts are small, and the session that
+  meets one holds the reasoning to settle it. Rejected: a union merge for the documents,
+  which joins both sides of a real conflict without a word; and a file for each decision,
+  which ends an area's design being read whole in one place.
+
 ## Open questions
 
 - Whether a tool checks the ticket numbers. Two pull requests can each add a ticket with the
@@ -272,3 +459,12 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   share a number. Nothing reports that, or a task or story with no number, since a Tusk rule
   judges one ticket at a time and its path patterns cannot ask for digits. Until a check
   exists, review catches both, and the ticket that merges second takes the next number.
+
+> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
+
+- What Tusk needs in a new worktree. `.tusk/` is not committed, so a worktree starts with no
+  index, and nothing says how long the first one takes or whether the session's digest
+  waits for it.
+- What becomes of the decisions `MEMORY.md` lists as made by an agent and not confirmed one
+  by one. They were made before a merge confirmed a pull request's decisions. The
+  contributor could confirm them in a sitting, or the list could stay as it is.

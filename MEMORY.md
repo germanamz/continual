@@ -19,6 +19,11 @@ a log of what a session did.
   ([Workspace: open questions](docs/workspace.md#open-questions)) with the ways to settle
   it: take it off the page when it is settled.
 - An example states its setup before the point it makes, on the page and in the documents.
+- A design is written in two places. The design document holds the area's behaviour as a
+  whole, in the present tense even before it is built, under a planned marker. The story or
+  task ticket holds the comprehensive details a session builds from, such as commands, what
+  happens in each case and the files that change, and links to the document. The
+  contributor said so of the story "Build several tasks at once"; no rule text says it yet.
 - An agent filled in some parts of the design from a short answer, and the contributor has
   not confirmed them one by one: one future for each entry, asynchronous ports down to those
   that read the repository, the `Timer` port, how batches run, the composition root handing
