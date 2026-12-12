@@ -41,6 +41,28 @@ are in the story: [the lead](101-build-several-tasks-at-once.md#the-lead).
 - A lead that starts afresh has no count of the comments it handed on. It hands each open
   pull request to its session once.
 - A batch holds three tasks at most, a first number.
+- A session takes `main` from its worktree, with a merge commit it words itself
+  ([the gate in the hooks and the settings](101-build-several-tasks-at-once.md#the-gate-in-the-hooks-and-the-settings)).
+  GitHub's "Update branch" button is shown on this repository's pull requests, and its merge
+  writes git's own message, which fails the `commits` check. A merge commit that a check
+  refuses cannot be taken out of a pushed branch, since force pushes are blocked: the way out
+  is a new branch and a new pull request. So the lead never has the contributor press the
+  button, and the skill says so.
+- What the `commits` job reads once a branch has taken `main` after another pull request
+  merged was not seen. It reads the commits from the pull request's base to its head.
+  [Block git stash and take main by a merge](103-block-git-stash-and-take-main-by-a-merge.md)
+  held a merge commit of `main` and passed, but its base was the tip of `main` all along. If
+  GitHub keeps the base a pull request was opened on, the range also holds the commits `main`
+  gained since, each a squashed pull request whose subject ends in ` (#<number>)`. A title
+  close to 72 characters passes as a title and is over the 72 of R3 with that ending, and
+  the check would then fail for every branch that takes it. One commit of `main` is that
+  long today, `47789c8`. Pull request 9 was pushed again after another pull request merged,
+  and its `commits` job was then given the new tip of `main` as the base, which says the
+  base follows `main` at each push. That push was a rebase and not a merge, so the first
+  session of a batch that takes `main` shows whether a merge reads the same.
+- A merge with `--autostash` is not blocked. When the changes it put away do not go back
+  cleanly, git leaves a copy in the stash every worktree shares, where only the contributor
+  can drop it. A session commits before it takes `main`, so it has no use for the flag.
 
 ## Behaviours to test
 

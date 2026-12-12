@@ -35,6 +35,13 @@ holds the review gate, all configured in `continual.toml`
   `pr` and `merge`, as in `gh pr -R <repository> merge 3`. How the shell hook recognises
   them, and what it does not see, is in
   [Workflow: decisions](../../../docs/workflow.md#decisions).
+- The shell hook blocks `git stash` by finding git's subcommand behind git's own options, so
+  `git -C <dir> stash` and `git --no-pager stash list` are blocked too. A blocked command of
+  the mod matches a command that starts with its `words`
+  ([Harness: blocked commands](../../../docs/harness.md#blocked-commands)), so
+  `words = ["git", "stash"]` would miss both. The hook's message for `git stash` says what
+  to do instead, leave unfinished work in the worktree and commit before taking `main`,
+  which a blocked command's `reason` has to hold.
 
 ## Behaviours to test
 
