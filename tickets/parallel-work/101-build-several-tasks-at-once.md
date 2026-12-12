@@ -64,8 +64,6 @@ What the design leaves to the tasks. Each task of the story takes the part it bu
   made, and the guard's findings ([what a pull request explains](#what-a-pull-request-explains)).
 - `MEMORY.md` says, under "Reviewing the design", that its list of decisions not confirmed
   one by one no longer grows.
-- `tickets/README.md` says where a story outside any epic lives: in a folder named for its
-  area at the top of `tickets/`, as this one does.
 
 ### What a pull request explains
 
@@ -172,7 +170,9 @@ mistake is reported.
 
 ### For other tickets
 
-Lines to add under "Carried over" when the tasks of this story are created (K10):
+Lines that
+[Move the review to the pull request](102-move-the-review-to-the-pull-request.md) adds under
+"Carried over" (K10):
 
 - [Hold the review gate in the Claude Code mod](../first-release/5-claude-code-mod/074-hold-the-review-gate-in-the-claude-code-mod.md):
   the mod's design does not block `git stash`, and does not tell a `gh api` call that merges
