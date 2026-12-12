@@ -200,9 +200,10 @@ any other ticket that depends on it. The agent reworks what the answer changes.
 
 The agent acts on a doubt before it flags it. What it does not know, it tries: it runs the
 command, builds the case or reads the source, in a scratch repository or a throwaway pull
-request when that is what it takes. For what only CI can show, it opens its pull request,
-as a draft when the change's correctness rests on it, reads the result, writes what it saw
-under the evidence and marks the pull request ready. What reads two ways, it settles by the
+request when that is what it takes. For what only CI can show, it opens its pull request
+with the doubt listed as an unknown, as a draft when the change's correctness rests on it.
+When CI has run, it writes what it saw under the evidence, takes the unknown off and marks
+the pull request ready. What reads two ways, it settles by the
 rules and by the goals above, and lists as a decision. Only what is left after that is
 flagged: an unknown, such as what only another person or a machine out of the agent's reach
 can show, or an ambiguity, a place where the ticket, the design or a rule reads two ways
@@ -231,11 +232,12 @@ blocker.
 
 What an existing test expects is the one question of the list that the agent builds no
 answer to: nothing it builds changes it (G5). A test that looks wrong, or that the task
-would need to expect something else, stays as it is and is a blocker. The agent builds the
-behaviour the task asks for and leaves that test failing in the draft, as the evidence. One
+would need to expect something else, stays as it is and is a blocker, listed as one and
+not as an open question. The agent builds the behaviour the task asks for and leaves that
+test failing in the draft, as the evidence. One
 edit to an existing test is the agent's to make: an edit that only lets the test compile,
 such as a line added where a record gained a field. The agent names each site in the pull
-request, under the guard's findings, where the guard reports it.
+request, under the guard's findings, and the guard reports it too.
 
 ## Design
 

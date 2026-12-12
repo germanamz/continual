@@ -350,7 +350,7 @@ W6 in the doc is specific to Go and does not apply.
 | G4 | Clean up only files the change already touches, preserving behaviour, within about 10% of the diff or one separate commit (D16). | A | review |
 | G5 | Never delete, skip, ignore or weaken a test or assertion, or edit an expected value to match output. If a test looks wrong, stop and report with evidence. | A | `cargo xtask guard` |
 | G6 | Never special-case test inputs or the test environment. | A | review; `cargo xtask mutants` |
-| G7 | Never work around a blocker: what keeps a task from being done and is not the agent's to remove. It ends in a draft pull request that holds everything else the task builds, with the blocker first in its description (G13), and that pull request is the report wherever a rule says to stop and report. Three things are blockers: a check that fails because of a problem outside the change; a dependency that cannot be verified; and a test that conflicts with the requirement, or a fix that needs an existing test to expect something else (G5). Whatever else seems to stop the work is a question, and G13 says whose: a technology change that needs core or port changes, a new driven port with no external actor, a rule with no clear owner. | A | review |
+| G7 | Never work around a blocker: what keeps a task from being done and is not the agent's to remove. It ends in a draft pull request that holds all the task can build, with the blocker first in its description (G13), and that pull request is the report wherever a rule says to stop and report. Three things are blockers: a check that fails because of a problem outside the change; a dependency that cannot be verified; and a test that conflicts with the requirement, or a fix that needs an existing test to expect something else (G5). Whatever else seems to stop the work is a question, and G13 says whose: a technology change that needs core or port changes, a new driven port with no external actor, a rule with no clear owner. | A | review |
 | G8 | Add a dependency only with a stated reason and a version checked with `cargo add`. | A | `cargo deny`, `cargo machete`, review |
 | G9 | Never bypass checks: no `--no-verify`, no disabled hooks, no `#[allow]`, no loosened thresholds without approval. | A | Claude Code hooks; `allow_attributes`; `cargo xtask guard` |
 | G10 | Do not add docs or comments to code you did not change, or helpers and flexibility the task does not need. | A | review |
@@ -421,17 +421,18 @@ What follows from the two lists:
   or crosses a boundary (G3).
 - **What an existing test expects** is the one question of the list that the agent builds
   no answer to: nothing it builds changes it (G5). A test that looks wrong, or that the
-  task would need to expect something else, stays as it is and is a blocker (G7). The agent
-  builds the behaviour the task asks for and leaves that test failing in the draft: the
-  failing test is the evidence. One edit to an existing test is the agent's to make: an
-  edit that only lets the test compile, such as a line added where a record gained a field.
-  The agent makes it and names each site in the pull request, under the guard's findings,
-  where the guard reports it (R2).
+  task would need to expect something else, stays as it is and is a blocker (G7), listed
+  as one and not as an open question. The agent builds the behaviour the task asks for and
+  leaves that test failing in the draft: the failing test is the evidence. One edit to an
+  existing test is the agent's to make: an edit that only lets the test compile, such as a
+  line added where a record gained a field. The agent makes it and names each site in the
+  pull request, under the guard's findings. The guard reports it too (R2).
 - **The agent acts on a doubt before it flags it.** What it does not know, it tries: it runs
   the command, builds the case or reads the source, in a scratch repository or a throwaway
   pull request when that is what it takes. For what only CI can show, it opens its pull
-  request, as a draft when the change's correctness rests on it, reads the result, writes
-  what it saw under the evidence and marks the pull request ready. What reads two ways, it
+  request with the doubt listed as an unknown, as a draft when the change's correctness
+  rests on it. When CI has run, it writes what it saw under the evidence, takes the unknown
+  off and marks the pull request ready. What reads two ways, it
   settles by the rules and by the goals above, and lists as a decision. Only what is left
   after that is flagged: an unknown, such as what only another person or a machine out of
   the agent's reach can show, or an ambiguity, two readings that none of the goals tells
