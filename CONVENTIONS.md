@@ -9,14 +9,14 @@ The research behind these rules (the audit of the hexagonal pattern, the reasons
 sources for each rule, and the evidence on rule-file size) is the clean-hexagon doc,
 "Clean ports and adapters agent rules":
 <https://claude.ai/artifact/Ks8VYF57ui3Buoy9nvaMof>. Rule IDs here match that doc. Rules with
-IDs the doc does not have (C, H, K, R) are specific to Continual. This file stands on its own for
-anyone who cannot open the doc.
+IDs the doc does not have (C, H, K, R and G13) are specific to Continual. This file stands on
+its own for anyone who cannot open the doc.
 
 ## 1. How to read this
 
 - **Absolute (A)** rules have no exceptions unless a contributor records a waiver.
 - **Judgment (J)** rules are the default. Depart from one only by writing the reason in the
-  PR description, under "Design decisions and rule departures".
+  PR description, under "Rule departures".
 - **Dormant** rules apply once the feature they govern exists, for example a transactional
   store. They are listed now so they are ready when it arrives.
 - To change a convention, open a PR that edits this file. `cargo xtask guard` treats this file
@@ -175,7 +175,7 @@ Crates by role:
 | P6 | Every port has a test actor: a fake for a driven port, a test driver for a driving port. | A | review; contract suite (T6) |
 | P7 | Ports live in the cores, each in the core whose need it states. | A | `cargo xtask arch` |
 | P8 | Driving ports are concrete core types or functions, not single-implementation traits. | A | review |
-| P9 | A domain change may change ports; a technology change must not. If one seems to, stop and report (G7). | A | review |
+| P9 | A domain change may change ports; a technology change must not. If one seems to, that is a question of the contributor's (G13). | A | review |
 
 ### Adapters (A)
 
@@ -242,7 +242,7 @@ Crates by role:
 | K7 | A ticket starts `pending`, becomes `active` when work starts, and becomes `completed` in the PR that finishes it. A story is finished when all its tasks are completed, and an epic when all its stories are, so the PR that completes the last one completes its parent too. Change the status through Tusk, which checks each move. Work a PR leaves for later becomes a ticket listed under "Follow-ups". Dropped work is deleted with its planned markers. | A | Tusk workflow; review; PR template |
 | K8 | Each fact has one home: what Continual does for its users in `VISION.md`, how every change is made in `CONVENTIONS.md`, how each area is built in `docs/`, an item's contract in its doc comment, the planned work in `tickets/`. Link to the home instead of repeating it. Each task is built in a session of its own, so whatever a later session needs is written to its home, or to `MEMORY.md` when it has none. That note stays short and whole: rewrite what changed, delete what no longer holds, and keep no log of a session. | J | review |
 | K9 | Estimate work in Fibonacci points before it becomes tickets. Work of 1, 2 or 3 points is a task, which carries its `points`. Work of 5 or more is a story: a parent ticket split into tasks of 1, 2 or 3 points, with no points of its own, so its size is the sum of its tasks. An epic groups stories into a milestone. Each task is workable on its own: it starts from what is merged, needs no other open ticket's code, and its PR meets the definition of done by itself. | A | `tusk doctor` (`task-size`, `parent-points`); review |
-| K10 | Track what comes up while a task is built: a nuance the design does not spell out, or something it leaves ambiguous. Never leave it in the session or only in the pull request. What an open ticket will meet goes into that ticket, under "Carried over", in the same PR. What the design leaves undecided also goes under "Open questions" in the area's design document, and the ticket links to it there. Work it calls for becomes a ticket (K7). Tell the contributor of each when the change is ready. What the task cannot finish without is a stop-and-report instead (G7). | A | review; PR template |
+| K10 | Track what comes up while a task is built: a nuance the design does not spell out, or something it leaves ambiguous. Never leave it in the session or only in the pull request. What an open ticket will meet goes into that ticket, under "Carried over", in the same PR. What the design leaves undecided also goes under "Open questions" in the area's design document, and the ticket links to it there. Work it calls for becomes a ticket (K7). Tell the contributor of each in the pull request. What the task cannot build past ends in a draft pull request instead (G7). | A | review; PR template |
 
 ### Errors (E)
 
@@ -346,16 +346,115 @@ W6 in the doc is specific to Go and does not apply.
 | --- | --- | --- | --- |
 | G1 | Read a port, adapter or core module before using or changing it. Never guess an API. | A | review |
 | G2 | Before editing, name the placement step (section 5) and the layers you will touch. | A | PR |
-| G3 | Keep the diff within those layers; stop and report before going outside them. | A | review |
+| G3 | Keep the diff within those layers. A change that has to leave them says so in the PR, and it is a question of the contributor's when it adds a crate or a port or crosses a boundary (G13). | A | review |
 | G4 | Clean up only files the change already touches, preserving behaviour, within about 10% of the diff or one separate commit (D16). | A | review |
 | G5 | Never delete, skip, ignore or weaken a test or assertion, or edit an expected value to match output. If a test looks wrong, stop and report with evidence. | A | `cargo xtask guard` |
 | G6 | Never special-case test inputs or the test environment. | A | review; `cargo xtask mutants` |
-| G7 | Stop and report instead of working around: a technology change needs core or port changes; a test conflicts with the requirement; a check fails because of something outside the change; a fix needs a test changed; a new driven port has no external actor; it is unclear which actor owns a rule; a dependency cannot be verified. | A | review |
+| G7 | Never work around a blocker: what keeps a task from being done and is not the agent's to remove. It ends in a draft pull request that holds all the task can build, with the blocker first in its description (G13), and that pull request is the report wherever a rule says to stop and report. Three things are blockers: a check that fails because of a problem outside the change; a dependency that cannot be verified; and a test that conflicts with the requirement, or a fix that needs an existing test to expect something else (G5). Whatever else seems to stop the work is a question, and G13 says whose: a technology change that needs core or port changes, a new driven port with no external actor, a rule with no clear owner. | A | review |
 | G8 | Add a dependency only with a stated reason and a version checked with `cargo add`. | A | `cargo deny`, `cargo machete`, review |
 | G9 | Never bypass checks: no `--no-verify`, no disabled hooks, no `#[allow]`, no loosened thresholds without approval. | A | Claude Code hooks; `allow_attributes`; `cargo xtask guard` |
 | G10 | Do not add docs or comments to code you did not change, or helpers and flexibility the task does not need. | A | review |
 | G11 | Finish with evidence: the commands run and their results, in the PR description. | A | PR template |
 | G12 | Act on review findings about correctness, requirements and rules, not on every stylistic suggestion. | J | review |
+| G13 | An agent settles the questions the design leaves open, except those that are the contributor's: what someone using Continual sees or writes, where something lives, a rule or a check's configuration, what an existing test expects, two goals or rules that pull apart, and an answer another open ticket depends on. A question of the contributor's met while building does not stop the work: the agent builds its best answer and opens a draft PR with the question first. The lists in full, the goals the agent picks by and what a PR says first are under [What an agent decides](#what-an-agent-decides-g13). | A | review; PR template; `cargo xtask guard` (the test edits it leaves to the agent) |
+
+### What an agent decides (G13)
+
+An agent that builds a task meets questions the design does not answer. Some are the
+contributor's to settle, and the agent settles the rest by research. This holds in every
+session, whether a contributor is in the conversation or not.
+
+The contributor settles:
+
+1. What someone using Continual sees or writes: a key of `continual.toml` and what it means, a
+   flag, an exit code, what Continual does with an edge case.
+2. Where something lives: a new crate or port, anything added to a library crate, a new
+   dependency of a core.
+3. A rule, the configuration of a check, or a threshold.
+4. An existing test that would expect another behaviour.
+5. Two goals or two rules that pull apart, with nothing that ranks them.
+6. An answer that another open ticket depends on too.
+
+The agent settles everything else, such as the shapes inside one crate, names, the wording
+of messages and how tests are built. It also settles a question of the list above when
+`VISION.md`, this file, a design document or an earlier answer of the contributor already
+points one way, and it names what it followed. They point one way when one of them answers
+the question, for this case or for a like one, and none of them answers it another way.
+What a design document leaves out of a list it gives in full is an answer too. When two of
+them answer differently, the question is the contributor's (5).
+
+Where nothing answers a question outright, the agent weighs the ways by these goals,
+taking the first that tells them apart. It weighs its own decisions so, and its best answer
+to a question of the contributor's. Weighing picks an answer: it never makes a question of
+the list the agent's.
+
+1. What the vision says Continual does.
+2. The contributor's earlier answers, such as: Continual reports a mistake and does not work
+   around it, and an error says enough for its reader to find the root cause.
+3. The least machinery a current use needs.
+4. The smallest change to existing code.
+
+What follows from the two lists:
+
+- **A decision the agent makes** is explained in the pull request, and merging the pull
+  request confirms it. A decision, here, is one of two things. The first is a choice that
+  settles a question of the list above or changes what the design says: it is also written
+  under Decisions in the area's design document, with the ways it rejected. The second is
+  a reading the agent settled where a ticket, the design or a rule read two ways. A name, a
+  shape inside one crate or the layout of a test is neither.
+- **A question of the contributor's** that is known when a task is chosen is settled with
+  the contributor before the work starts. One the agent meets, in the ticket or while
+  building, does not stop it: it finishes the task on its best answer and opens the pull
+  request as a draft, with the question first in its description. The best answer is built
+  in full, a changed port or a new crate included, since nothing merges before the
+  contributor answers there. Until then the question stands under Open questions in the
+  area's design document with the answer that is built, and under "Carried over" in any
+  other ticket that depends on it (K10). The agent reworks what the answer changes.
+- **A blocker** is what keeps a task from being done and is not the agent's to remove. It
+  ends in a draft pull request too, with the blocker first, before the headings of the
+  description's first section: the agent builds everything else, fixes nothing outside its
+  change, and the contributor says what becomes of the blocker. G7 names the three, and
+  nothing else is one. What used to stop the work and is not among them is a question of the
+  second kind, where something lives: a technology change that needs a core or a port
+  changed (P9), a driven port with no external actor (P4), a rule with no clear owner, a
+  library crate gaining what no ticket names (H8), and a diff that adds a crate or a port
+  or crosses a boundary (G3).
+- **What an existing test expects** is the one question of the list that the agent builds
+  no answer to: nothing it builds changes it (G5). A test that looks wrong, or that the
+  task would need to expect something else, stays as it is and is a blocker (G7), listed
+  as one and not as an open question. The agent builds the behaviour the task asks for and
+  leaves that test failing in the draft: the failing test is the evidence. One edit to an
+  existing test is the agent's to make: an edit that only lets the test compile, such as a
+  line added where a record gained a field. The agent makes it and names each site in the
+  pull request, under the guard's findings. The guard reports it too (R2).
+- **The agent acts on a doubt before it flags it.** What it does not know, it tries: it runs
+  the command, builds the case or reads the source, in a scratch repository or a throwaway
+  pull request when that is what it takes. For what only CI can show, it opens its pull
+  request with the doubt listed as an unknown, as a draft when the change's correctness
+  rests on it. When CI has run, it writes what it saw under the evidence, takes the unknown
+  off and marks the pull request ready. What reads two ways, it
+  settles by the rules and by the goals above, and lists as a decision. Only what is left
+  after that is flagged: an unknown, such as what only another person or a machine out of
+  the agent's reach can show, or an ambiguity, two readings that none of the goals tells
+  apart.
+- **The pull request says first what the contributor answers and confirms.** Its
+  description starts with a section of its own, never left out, with a heading each for the
+  open questions, the unknowns, the ambiguity, the decisions the agent made and the guard's
+  findings. A heading with nothing under it says "None", so that an empty one is a
+  statement and not an omission. An open question or a decision is explained in full, so
+  that the contributor answers from the description alone: the problem as an example, every
+  way the agent weighed with its costs, the way it built and why, what in the change rests
+  on it, and what the contributor is asked to do. An unknown or an ambiguity says what
+  rests on it and what would show it wrong. A blocker, an open question, or an unknown that
+  the change's correctness rests on makes the pull request a draft, and nothing else does.
+  Once what made it a draft is settled, the agent rewrites the item and marks the pull
+  request ready. The one line the agent says when the pull request is open (R1) counts
+  them, such as "draft: 1 open question, 2 unknowns" or "draft: 1 blocker".
+
+A ticket written before this rule may say to ask the contributor before an edit that only
+lets a test compile, or that a task settles a question with the contributor. Read the first
+as the agent's edit to make and name, and the second as a question of the contributor's:
+settled before the work starts, or built on a best answer and asked in the pull request.
 
 ## 5. Placement procedure
 
@@ -377,13 +476,14 @@ worked examples and the "add a driven port" and "swap a technology" workflows.
    When the actor is another core, the adapter is a bridge (H2, H3). Data that both cores
    mean the same way, with no rule of either, is not mapped: it is a library crate's (H6).
    Adding to a library crate is a guarded change (H8), and when no ticket names what is
-   added, a stop-and-report choice.
+   added, a question of the contributor's (G13).
 3. **A new entry point uses existing behaviour** (CLI command, harness hook). It goes
    only in a driving adapter: build a core input, call one core operation, map results and
    errors (A2, E7, V1). Test it through the real binary (T7).
 4. **A technology swap or upgrade** (process launcher, git library, a language's parser). It
    goes only in the adapter and the composition root, and the contract suite must pass
-   unchanged. Any core, port or core-test change means stop and report (G7).
+   unchanged. A swap that seems to need a core or a port changed is a question of the
+   contributor's (P9, G13), and no existing core test changes for it (G5).
 5. **A core wants a third-party library.** A pure-computation library may go on that core's
    allow-list in `arch.toml` with a reason and a contributor's approval. Anything with I/O goes
    behind a port.
@@ -392,8 +492,8 @@ worked examples and the "add a driven port" and "swap a technology" workflows.
 7. **Wiring only.** It goes in a composition root, with a smoke test if the path is new (T8).
 
 **Escape hatch.** If the change fits no step, or two in conflict, state the ambiguity and the
-choice you made, or stop and report when the choice would add a port or a core, or cross a
-boundary.
+choice you made. When the choice would add a port or a core, or cross a boundary, it is a
+question of the contributor's (G13).
 
 ## 6. Commits, PRs and review
 
@@ -402,7 +502,7 @@ boundary.
 | R1 | **Review gate.** The contributor reviews on the pull request, and that review is the only gate. A commit is a record of the work and a version to go back to, not a gate: the agent commits as it works, and pushes, opens a PR and pushes fixes to it, all without asking, in every session. When the PR is open, the agent says so in one line with its link, and stops. It never pastes diffs into chat. Review comments are not approval: the agent addresses them, pushes, says so in one line, and stops again. Only the contributor merges. Claude Code asks permission before a merge, whatever the command's form (a full path, a subshell, a chain): the `guard-bash.sh` hook asks before `gh pr merge` and before a `gh api` call that merges a PR or arms its merge, and a permission rule in `.claude/settings.json` also asks for the plain form. The hook answers nothing for a commit, a push or a PR creation, and the settings allow their plain forms, with `git add`, so they run without a prompt. The guard blocks the command if the hook itself fails. The hook also blocks every force push and `git stash`. All the worktrees of a repository share one stash, so a session leaves unfinished work in its worktree and commits it before taking `main`. A branch that has fallen behind takes `main` by a merge (R3), never by a rebase, which needs a force push. |
 | R2 | **Guard label.** `cargo xtask guard` reports changes to existing test code (`#[test]` functions anywhere; in `tests/` files and `#[cfg(test)]` modules also helpers and file and module attributes), gate files, rule texts, library crates (H8), lint tables and new `#[expect]` attributes. Locally it warns, and the agent lists each finding in the PR. In CI it fails until a contributor adds the `guard-approved` label. Agents never add that label. |
 | R3 | **Conventional Commits.** Types `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`; optional scope; subject in the imperative, at most 72 characters, lowercase, no trailing period; no `fixup!` or WIP commits. The body explains why. One merge commit is allowed: `main` merged into a task's branch, which brings a branch that has fallen behind up to date. Its message follows this rule like any other, such as `chore: merge main`, so git's own "Merge branch 'main' into …" does not pass. Checked by `committed`, which holds a merge commit's message to the rule and does not tell which branch it merged; review does. |
-| R4 | **PR descriptions** fill every section of `.github/pull_request_template.md` in detail, including evidence and rule departures. The PR title follows R3; squash merging makes it the commit. |
+| R4 | **PR descriptions** fill every section of `.github/pull_request_template.md` in detail, including evidence and rule departures, and start with the section for the contributor (G13). The PR title follows R3. Squash merging makes the title and the description the commit on `main`, so the description is the change's entry in the log: it is kept true until the merge, and what the contributor answered in review is rewritten there as what was asked and what was answered. |
 | R5 | **No AI attribution** in commits, PRs, code or docs: no AI co-author trailers, session trailers or links, or "generated with" lines. Checked by `cargo xtask attribution`. |
 
 ## 7. Enforcement map
@@ -415,7 +515,7 @@ boundary.
 | Docs | `cargo doc --workspace --no-deps` with `RUSTDOCFLAGS="-D warnings"` | C4 |
 | Comments | `cargo xtask comments` | C1–C3, Q20 |
 | Architecture | `cargo xtask arch` (also: every crate sets `[lints] workspace = true`) | B1–B7, B9, H1, H4, H6, H7, P7, X3, M4, Q21 |
-| Guard | `cargo xtask guard` (CI: the PR checks workflow, `--ci --labels …`) | G5, G9, B10, H8, R2 |
+| Guard | `cargo xtask guard` (CI: the PR checks workflow, `--ci --labels …`) | G5, G9, G13, B10, H8, R2 |
 | Tests | `cargo nextest run --workspace`, `cargo test --workspace --doc` | T rules |
 | Coverage | `cargo xtask coverage` | section 4, Tests |
 | Mutation | `cargo xtask mutants` | T12, G6 |
@@ -448,7 +548,7 @@ Change one by PR (section 1).
 | D12 | Event reliability | Not applicable until a message broker exists. |
 | D13 | Comment policy | Interface docs on all public items and ports, plus the no-comment-blocks rule (C1–C5). |
 | D14 | Mocks | Hand-written fakes; spies for fire-and-forget calls; no mocking crate without approval. |
-| D15 | Test changes during implementation | Agents may add tests but not change existing ones. `cargo xtask guard` warns locally and fails in CI without the `guard-approved` label. |
+| D15 | Test changes during implementation | Agents may add tests but not change existing ones, but for an edit that only lets a test compile (G13). `cargo xtask guard` warns locally and fails in CI without the `guard-approved` label. |
 | D16 | Cleanup budget | About 10% of the diff, in files the change touches. |
 | D17 | Complexity gate | The agent decides per feature and states it in the PR. |
 | D18 | Emphasis in agent files | Plain imperative wording; one `IMPORTANT`, on the review gate. |

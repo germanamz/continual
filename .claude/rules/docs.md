@@ -38,7 +38,7 @@ in `docs/README.md`, and the ticket template and Tusk calls in `tickets/README.m
 - Track what comes up while a task is built: a nuance the design does not spell out, or
   something it leaves ambiguous. Add it to the open ticket that will meet it, under
   "Carried over". What the design leaves undecided also goes under "Open questions" in the
-  area's document, and the ticket links to it there. Tell the contributor of each when the
-  change is ready (K10).
+  area's document, and the ticket links to it there. Tell the contributor of each in the
+  pull request (K10).
 - Run `tusk_doctor` after changing these files. It reports misplaced tickets, specs or plans
   under `docs/`, links to files that are gone, and tickets whose points break K9.

@@ -1,6 +1,6 @@
 ---
 name: placing-a-change
-description: Use before editing code in Continual, when planning any change. Decides where the change belongs (core, port, adapter, composition root), which tests prove it, and when to stop and report. Includes the workflows for adding a driven port with its adapter and for swapping a technology.
+description: Use before editing code in Continual, when planning any change. Decides where the change belongs (core, port, adapter, composition root), which tests prove it, and which choices are the contributor's. Includes the workflows for adding a driven port with its adapter and for swapping a technology.
 ---
 
 # Placing a change
@@ -18,8 +18,8 @@ out of whatever rules exist (W1), and say so in the PR.
 the rule, one of the cores under `crates/cores/`: `engine` and `registry` today. Invariants go in the value object's constructor; orchestration goes in a use-case
 function or type. Test through that core's public API in its `tests/` directory with fakes. A
 rule no core owns goes in the core whose model it shares, or in a new core when it has rules
-of its own and a narrow conversation with the rest (H5); a new core is a stop-and-report
-choice.
+of its own and a narrow conversation with the rest (H5); a new core is a question of the
+contributor's (G13).
 
 > Example: "a check name may not contain `--`". Add the case to `CheckName::parse` and a
 > test such as `consecutive_hyphens_are_rejected`. No adapter changes.
@@ -30,8 +30,8 @@ already covers it and add an operation there. Otherwise create one: a trait in t
 for the purpose (`ToolRunner`, not `StdProcessRunner`), documented in full (P5), justified by
 an actor outside the core (P4). Never depend on the other core's crate or copy its rule (H4).
 Data that both cores mean the same way, with no rule of either, is not mapped: it is a
-library crate's (H6). Adding to a library crate is a guarded change (H8), and a
-stop-and-report choice when no ticket names what is added.
+library crate's (H6). Adding to a library crate is a guarded change (H8), and a question of
+the contributor's (G13) when no ticket names what is added.
 Then follow "Add a driven port and its adapter" below; when the actor is another core, the
 adapter is a bridge.
 
@@ -55,8 +55,14 @@ and composition roots (X2). Configuration: read in the composition root, passed 
 (T8).
 
 **Escape hatch.** If nothing fits, or two steps conflict, write down the ambiguity and your
-choice. If the choice would add a port or a core, or cross a boundary, stop and report instead
-(G7).
+choice. If the choice would add a port or a core, or cross a boundary, it is a question of the
+contributor's (G13).
+
+**A question of the contributor's** met while building does not stop the work: build your
+best answer and open the pull request as a draft, with the question first in its description
+(G13). Only a blocker ends the work early, in a draft pull request with what is built so far:
+a check that fails for a reason outside the change, a dependency that cannot be verified, or
+a test that conflicts with the requirement (G7).
 
 ## Workflow: add a driven port and its adapter
 
@@ -100,5 +106,6 @@ in its own crate.
 1. Write the new adapter beside the old one, in its own crate under `crates/adapters/`.
 2. Run the port's existing contract suite against it unchanged.
 3. Switch the composition root to the new adapter and delete the old one.
-4. If a core file, a port or a core test needs to change, stop and report: the old adapter leaked
-   technology into the core (P9, G7).
+4. If a core file or a port seems to need a change, the old adapter leaked technology into the
+   core: that is a question of the contributor's (P9, G13). No existing core test changes for a
+   swap (G5).

@@ -49,6 +49,16 @@ are in the story: [the lead](101-build-several-tasks-at-once.md#the-lead).
   repository's pull requests until the contributor turns it off (`README.md`). A branch it
   was pressed on is left with a new branch and a new pull request as its way out, so the
   skill has the lead never point the contributor to it.
+- A resumed session that answers a review comment also rewrites the item in its pull
+  request's description, as what was asked and what was answered: the description is the
+  commit on `main` (R4), so it is kept true until the merge. The skill has the lead say so
+  when it hands a comment on.
+- The batch is the first use of G13 by sessions that did not write it. Its text was tried
+  on fresh agents with ten cases, which all went to the one the design means, and what
+  they stayed unsure of is judgement the text cannot remove: whether a like case is like
+  enough, and where what a message says ends and its wording begins. Where a task session
+  sorts a question otherwise than the contributor would, the pull request that led the
+  batch says so, for the rule to follow.
 - A merge with `--autostash` is not blocked. When the changes it put away do not go back
   cleanly, git leaves a copy in the stash every worktree shares, where only the contributor
   can drop it. A session commits before it takes `main`, so it has no use for the flag.
