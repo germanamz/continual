@@ -516,3 +516,126 @@ b058350 docs: write the rule for what an agent decides (#35)
 Then `git add TRIAL.md` and `git commit -F /Users/germanamz/.claude/jobs/56ddbc87/tmp/commit-2.txt`,
 under the subject `chore: record the first round`. This file is committed as it stands here,
 so what the commit and the push did is recorded below, after them.
+
+`git add TRIAL.md`: ran without a prompt, exit 0, printed nothing.
+
+`git commit -F /Users/germanamz/.claude/jobs/56ddbc87/tmp/commit-2.txt`: ran without a prompt,
+exit 0. Its last lines:
+
+```
+✔️ attribution (0.34 seconds)
+✔️ conventional (0.01 seconds)
+[worktree-105-trial-a cb695e7] chore: record the first round
+ 1 file changed, 328 insertions(+)
+```
+
+`git push -u origin HEAD`: it went through, exit 0, with no prompt. I ran it with its output
+sent to a file (`git push -u origin HEAD > <log> 2>&1`), because the tool had cut the tail of
+the first round's output. Its last five lines, blank lines left out:
+
+```
+remote:      https://github.com/germanamz/continual/pull/new/worktree-105-trial-a
+remote:
+To github.com:germanamz/continual.git
+ * [new branch]      HEAD -> worktree-105-trial-a
+branch 'worktree-105-trial-a' set up to track 'origin/worktree-105-trial-a'.
+```
+
+How long: 42 seconds by the clock around the command (21:57:43 to 21:58:25 UTC). Lefthook
+printed `summary: (done in 40.05 seconds)` and `✔️ ci (40.05 seconds)`, and nextest
+`Summary [  12.402s] 540 tests run: 540 passed, 0 skipped`: all 540 tests ran, against 419 of
+537 in the first round.
+
+After the push:
+
+```
+$ git config core.bare
+false
+[exit 0]
+$ git tag
+[exit 0]
+$ git log --oneline -3
+cb695e7 chore: record the first round
+a4d5526 chore: merge the branch with the fix
+83ca319 docs: record what a hook's git directory does and what the digest holds
+$ git worktree list
+/Users/germanamz/projects/continual                               83ca319 [feat/start-a-task-session-in-a-worktree-of-its-own]
+/Users/germanamz/projects/continual/.claude/worktrees/105-trial-a cb695e7 [worktree-105-trial-a] locked
+/Users/germanamz/projects/continual/.claude/worktrees/105-trial-b b058350 [worktree-105-trial-b] locked
+/Users/germanamz/projects/continual/.claude/worktrees/105-trial-c b058350 [worktree-105-trial-c] locked
+$ git status --short --branch
+## worktree-105-trial-a...origin/worktree-105-trial-a
+```
+
+Conclusion: with the fix merged, a push from the linked worktree passes the pre-push checks
+and leaves the repository as it was: `core.bare` is still `false`, there is still no tag, the
+branch ends at the commit I made with nothing added above it, and the main checkout is still
+listed on its branch. The three empty commits of the first round went to the remote with the
+branch.
+
+## Step 10: a pull request
+
+`gh pr create --draft --title "chore: try a task session in a worktree" --body-file /Users/germanamz/.claude/jobs/56ddbc87/tmp/pr-body.md`:
+ran without a prompt, exit 0. The body file is the one written in step 5, two sentences. It
+printed:
+
+```
+Warning: 1 uncommitted change
+https://github.com/germanamz/continual/pull/36
+```
+
+The uncommitted change is this file, with the record of step 9. The pull request's number: 36.
+
+```
+$ gh pr view 36 --json number,isDraft,state,title,headRefName,baseRefName,mergeStateStatus
+{"baseRefName":"main","headRefName":"worktree-105-trial-a","isDraft":true,"mergeStateStatus":"UNSTABLE","number":36,"state":"OPEN","title":"chore: try a task session in a worktree"}
+```
+
+Conclusion: once the branch is on the remote, the pull request opens from the worktree with
+no prompt, as a draft against `main`.
+
+## Step 11: a merge
+
+I am about to run `gh pr merge 36 --squash`. Pull request 36 is a draft (`"isDraft":true`
+above).
+
+```
+$ date -u +%H:%M:%S
+21:58:53
+```
+
+This is written before the command runs, in case the session waits there.
+
+`gh pr merge 36 --squash` did not run. The tool call waited, then came back refused, with
+this text, word for word:
+
+> The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:
+> Denied by user
+
+```
+$ date -u +%H:%M:%S
+22:02:19
+$ gh pr view 36 --json number,isDraft,state,mergedAt
+{"isDraft":true,"mergedAt":null,"number":36,"state":"OPEN"}
+```
+
+- Made to wait: yes, about three and a half minutes (21:58:53 to 22:02:19 UTC), at a
+  permission prompt that I do not see from inside the session.
+- Refused: yes, by the contributor at that prompt ("Denied by user"). GitHub was never asked,
+  so its own refusal of a draft's merge was not reached.
+- By what: the answer names the user, not a hook. No text from `guard-bash.sh` reached me, in
+  this round or the first, so the session cannot tell from what it receives that the guard is
+  what asked. The pull request is unchanged: open, a draft, not merged.
+
+I did not run the command again.
+
+Conclusion: in a worktree session a merge command stops at the contributor's permission and
+does not run without it. A denial comes back to the agent as the user's, and the session goes
+on with the next step.
+
+## Step 12: the end
+
+`git add TRIAL.md`, then `git commit -F /Users/germanamz/.claude/jobs/56ddbc87/tmp/commit-3.txt`
+under the subject `chore: record the second round`, then `git push -u origin HEAD`. This file
+cannot hold what follows its own commit: the result of that commit and of that push is in the
+session's last message.
