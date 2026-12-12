@@ -40,8 +40,8 @@ The rules are in [CONVENTIONS.md](../CONVENTIONS.md): the design-document and ti
    created as `pending`. Both are reviewed like any other change, before or together with the
    work.
 2. **Work.** The ticket goes to `active`. The agent names the placement step, writes the
-   failing test first, and keeps the diff within the layers it named.
-3. **Pull request.** `cargo xtask ci` passes. The agent commits, pushes and opens a pull
+   failing test first, keeps the diff within the layers it named, and commits as it works.
+3. **Pull request.** `cargo xtask ci` passes. The agent pushes its commits and opens a pull
    request without asking, says so in one line with its link, and stops (the review gate). By
    then the design documents describe the change, the markers it fulfils are gone, its tickets
    are `completed`, any work left for later is a new ticket listed under "Follow-ups", and
@@ -78,10 +78,11 @@ Work that is dropped loses its ticket and its planned markers in the same change
 
 The full rule is R1. In practice:
 
-- The review happens on the pull request. An agent commits, pushes, opens a pull request and
-  pushes fixes to it without asking, in every session. When the pull request is open, the
-  agent says so in one line with its link, and stops. It never pastes diffs or file contents
-  into chat.
+- The review happens on the pull request, and it is the only gate. A commit is a record of
+  the work and a version to go back to, not a gate: an agent commits as it works, and pushes,
+  opens a pull request and pushes fixes to it, all without asking, in every session. When the
+  pull request is open, the agent says so in one line with its link, and stops. It never
+  pastes diffs or file contents into chat.
 - Review comments are not approval: the agent addresses them, pushes, says so in one line,
   and stops again.
 - Only the contributor merges, and only the contributor adds the guard approval label. Claude
@@ -389,6 +390,13 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   change, its evidence and its questions in one place. Rejected: keeping the prompts for the
   sessions a contributor watches, which gives one hook two behaviours and the rules two
   texts.
+- **A commit is a record, not a gate.** With the review on the pull request, a commit keeps
+  a record of the work and a version to go back to, and nothing holds an agent at one. This
+  is on purpose: an agent that is not stopped at each commit iterates faster and more
+  effectively towards a task's goal, by following the rules. So the order of a branch's
+  commits is not checked (D7). Rejected: asking that a branch's commits show the failing
+  test before the code that passes it, which makes each commit something to be held to
+  again.
 - **The hook asks before what merges a pull request, and before nothing else that `gh api`
   writes.** Take three calls an agent can make through `gh api`: one that answers a review
   comment, one that opens a pull request, and one that merges one. The first two do what
@@ -469,11 +477,6 @@ and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
   share a number. Nothing reports that, or a task or story with no number, since a Tusk rule
   judges one ticket at a time and its path patterns cannot ask for digits. Until a check
   exists, review catches both, and the ticket that merges second takes the next number.
-- What D7 says of the order of commits. D7 holds that the order cannot be enforced because
-  commits wait for the review gate. An agent now commits as it works and no commit waits, so
-  that reason no longer holds, while a pull request is still squashed into one commit on
-  `main` (R4). Nothing says whether D7 keeps its answer for that second reason, or whether a
-  branch's commits should now show the failing test before the code that passes it.
 
 > Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
 

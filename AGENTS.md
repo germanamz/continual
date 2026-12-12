@@ -10,12 +10,12 @@ there. The research behind them is the clean-hexagon doc, "Clean ports and adapt
 
 ## Review gate
 
-IMPORTANT: the contributor reviews on the pull request. When a change is ready, commit, push
-and open a PR without asking, say so in one line with its link, and stop. Do not paste diffs
-or file contents into chat. Review comments are not approval: address them, push the fixes,
-say so in one line, and stop again. Only the contributor merges a PR or adds the guard
-approval label. A `cargo xtask guard` finding does not stop the work: list each one in the
-PR.
+IMPORTANT: the review of the pull request is the only gate. Commit as you work: a commit is a
+record and a version to go back to, not a gate. When a change is ready, push and open a PR
+without asking, say so in one line with its link, and stop. Do not paste diffs or file
+contents into chat. Review comments are not approval: address them, push the fixes, say so
+in one line, and stop again. Only the contributor merges a PR or adds the guard approval
+label. A `cargo xtask guard` finding does not stop the work: list each one in the PR.
 
 ## Commands
 
