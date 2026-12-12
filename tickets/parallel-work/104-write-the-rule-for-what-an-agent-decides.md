@@ -37,11 +37,18 @@ and [the line, tried on a ticket](101-build-several-tasks-at-once.md#the-line-tr
   fix that needs a test changed. The others are questions of the contributor's list, built
   on the agent's best answer: a technology change that needs core or port changes, a new
   driven port with no external actor, and a rule with no clear owner.
-- "Stop and report when" in `AGENTS.md` holds two more. Findings of `cargo xtask guard` are
-  listed in the pull request (R2, changed by
-  [Move the review to the pull request](102-move-the-review-to-the-pull-request.md)). A
-  change that would add to a library crate what no ticket names is a question of the list,
-  where something lives.
+- "Stop and report when" in `AGENTS.md` holds one more: a change that would add to a library
+  crate what no ticket names, which is a question of the list, where something lives. Its
+  line on the findings of `cargo xtask guard` went with
+  [Move the review to the pull request](102-move-the-review-to-the-pull-request.md), which
+  has them listed in the pull request (R2).
+- `.claude/rules/libraries.md` holds a short form of R2 that the story's list does not name:
+  "Report it to the contributor when the change is ready".
+- Two messages still say to stop and report, and no ticket names them. `cargo xtask guard`
+  ends its findings with "guard: stop and report these to the contributor", where R2 now has
+  the agent list them in the pull request: the line is in `xtask/src/main.rs`, and a test of
+  `xtask/tests/guard.rs` expects its words, so changing it is a guarded change (G5).
+  `guard-bash.sh` ends each block with "stop and report to the contributor".
 - Tickets written before this rule say "ask the contributor before the edit" of a guarded
   edit that only lets a test compile, and "settles with the contributor" of an open
   question. The rule reads the first as the agent's to make and list, and the second as

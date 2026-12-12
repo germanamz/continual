@@ -7,7 +7,7 @@ blocks:
 parent: tickets/parallel-work/101-build-several-tasks-at-once
 points: 3
 priority: high
-status: pending
+status: completed
 ---
 
 # Move the review to the pull request

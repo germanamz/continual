@@ -46,6 +46,11 @@ story: [a task session](101-build-several-tasks-at-once.md#a-task-session).
 - Which `gh` commands a session needs allowed to run with nobody watching is found here
   ([Move the review to the pull request](102-move-the-review-to-the-pull-request.md) allows
   the plain forms of `git add`, `git commit`, `git push` and `gh pr create`).
+- That task tested the hook alone, as a script. It did not try the settings in a session:
+  whether the allowed forms run with no prompt, and what a session with nobody attached does
+  when the hook asks. The hook asks for any command that runs `gh api` and whose text holds
+  a pull request's merge path or the name of a mutation that merges it, so an answer to a
+  review comment that quotes one stops at the prompt too.
 - A worktree of a pull request that is merged or closed is removed by hand until
   [Lead a batch of tasks](106-lead-a-batch-of-tasks.md) has the lead do it.
 
