@@ -19,12 +19,8 @@ The rules are in [CONVENTIONS.md](../CONVENTIONS.md): the design-document and ti
 - **Epic**: a parent ticket whose children are stories, making one milestone.
 - **Planned marker**: the line `> Planned: [<ticket title>](../tickets/<path>.md)` placed where
   a design document describes something not built yet.
-
 - **Task session**: the Claude Code session that builds one task, in a git worktree and on a
   branch of its own. It stays that task's session until its pull request is merged or closed.
-
-> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
-
 - **Batch**: the tasks a contributor has agents build at the same time.
 - **Lead**: the session a contributor talks to about a batch. It proposes the batch, holds the
   sitting, starts the task sessions and resumes them.
@@ -106,22 +102,23 @@ The full rule is R1. In practice:
 
 ### Building several tasks at once
 
-> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
-
 A contributor has several agents build tasks at the same time. Each task has a session, a
 worktree and a branch of its own and ends in a pull request of its own, so no agent works in
 another's files. The contributor's part is the sitting before the batch starts and the review
 of each pull request.
 
-1. **Choose.** The lead proposes a batch from the tasks that are ready to start: three at
-   most, none already being built, and no two that overlap, as two tasks do that change the
-   same port or the same section of a design document. The contributor changes the batch as
-   they like.
+1. **Choose.** The lead proposes a batch from the tasks that are ready to start: none
+   already being built, and no two that overlap, as two tasks do that change the same port
+   or the same section of a design document. Three tasks are being built at most, and a
+   task of an earlier batch whose pull request is still open counts among them. The lead
+   says why it left a ready task out. The contributor changes the batch as they like, and
+   the lead starts nothing before they say so.
 2. **Settle.** In the sitting, the lead brings the contributor every question of the batch's
    tickets that is theirs to settle ([what an agent decides](#what-an-agent-decides)), each as
    an example of the problem, a table of the ways to settle it with their costs, and a
    suggestion. The answers reach `main` in a pull request of their own before the tasks
-   start, since a task starts from what is merged (K9).
+   start, since a task starts from what is merged (K9). A batch whose tickets hold no such
+   question needs no sitting.
 3. **Start.** The lead starts one task session for each task. Each builds its task as any
    session does and opens its pull request.
 4. **Review.** The contributor reviews each pull request on GitHub. A pull request with new
@@ -131,7 +128,7 @@ of each pull request.
    batch, and the contributor does otherwise.
 5. **Merge.** Only the contributor merges. Every other open pull request of the batch then
    takes `main` and runs its checks again, since two changes that each pass can fail
-   together.
+   together. The session and the worktree of the merged one are removed.
 
 ### What an agent decides
 
@@ -245,6 +242,7 @@ request, under the guard's findings, and the guard reports it too.
 | `VISION.md` | What Continual does for the people and agents using it. |
 | `CONVENTIONS.md` | The rules every change follows, self-contained. |
 | `AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, the `placing-a-change` skill | Short extracts of `CONVENTIONS.md` for agents. |
+| The `leading-a-batch` skill | The lead's steps, with their commands: a short extract of this document and of the story's details. |
 | `docs/` | How each area is built and why, one design document per area. |
 | `tickets/` | Planned work. |
 | `MEMORY.md` | What one session must hand to the next and no other home holds. |
@@ -303,6 +301,10 @@ its design and does not repeat them.
   binaries, `tests.md` for tests and `docs.md` for `docs/` and `tickets/`.
 - The `placing-a-change` skill holds the placement procedure with worked examples, and the
   workflows for adding a driven port and for swapping a technology.
+- The `leading-a-batch` skill holds what the lead does at each step of
+  [building several tasks at once](#building-several-tasks-at-once): how it tells that two
+  tasks overlap, how it lays out a question, the command and the prompt that start a task
+  session, and what one turn of watching does. `CLAUDE.md` names it.
 
 > Planned: [Bring AGENTS.md back under about 100 lines](../tickets/108-bring-agents-md-back-under-about-100-lines.md)
 
@@ -362,14 +364,36 @@ the review gate. This repository's `continual.toml` lists only `merge` under the
   the session is removed, and removing it takes the worktree and its branch, once nothing
   in them would be lost.
 
-> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
-
-- The lead is an ordinary session that follows the `leading-a-batch` skill, which holds the
-  steps of [building several tasks at once](#building-several-tasks-at-once). It watches a
-  batch when the contributor types `/loop` in it, and resumes the task sessions whose pull
-  requests need work.
+- The lead is an ordinary session in the main checkout that follows the `leading-a-batch`
+  skill, which holds the steps of
+  [building several tasks at once](#building-several-tasks-at-once). It builds none of the
+  batch's tasks, and it starts a session only when the contributor has said so, since the
+  sessions run on the contributor's usage.
+- A task is already being built when a worktree, an open pull request or a session is named
+  with its number. Two tasks overlap when both change the same port, the same record or
+  the same section of a design document, when both add a crate, or when one's ticket says
+  the other settles a question first.
+- The lead writes the sitting's answers into the design documents and the tickets itself,
+  on a branch of the main checkout that starts from `main` as the remote holds it, opens
+  the pull request and stops. It starts the task sessions on a later turn, once the
+  contributor has merged it.
+- The prompt that starts a task session names its ticket and says that the sitting's
+  answers are merged, or that no sitting was held.
+- The lead watches a batch when the contributor types `/loop` in it. On each turn it reads
+  the batch's sessions and pull requests, and resumes each session that is not working and
+  whose pull request holds something the session has not been handed: a comment, a failed
+  check, or a `main` that has moved on. The guard's check fails until the contributor adds
+  the label, so it is not a failed check. A session that stopped before it opened its pull
+  request is resumed too. The lead tells the contributor of a session that waits at a
+  permission prompt, which only the contributor answers.
+- When a pull request is merged or closed, the lead removes its session, its worktree and
+  its branch, after it has seen that the worktree holds nothing the pull request does not:
+  no change that is not committed, and no commit past the pull request's last. It tells the
+  contributor of a worktree that holds more, and leaves it.
 - The lead writes no record of a batch. The open pull requests and the worktrees, each named
-  with its ticket's number, say what is being built.
+  with its ticket's number, say what is being built. What it has handed to each session is
+  in its conversation alone, as a line for each task at the end of every turn. A lead that
+  starts afresh hands each open pull request to its session once.
 - Tasks of one batch still edit the same files, such as the Decisions and the Open questions
   of a design document and the "Carried over" of a later ticket. The pull request that
   merges second conflicts there, and its task session settles the conflict when it takes
@@ -594,8 +618,6 @@ contributor answered in review is rewritten there as what was asked and what was
   Rejected: renaming the branch to `feat/<slug>` in each session, a step every session
   would have to take before its first push for a name nothing reads.
 
-> Planned: [Build several tasks at once](../tickets/parallel-work/101-build-several-tasks-at-once.md)
-
 - **One background session for each task, started by a lead.** Such a session is a session
   like any other: it reads the rules and runs the hooks from its own worktree, and it
   outlives the lead. Rejected: subagents of the lead, which do not run the stop checks or
@@ -608,6 +630,41 @@ contributor answered in review is rewritten there as what was asked and what was
   leaves several sessions waiting on one person.
 - **A batch holds three tasks at most.** Each task builds and tests in a `target/` of its
   own on one machine. Three is a first number, raised when the machine shows room.
+- **The three count every task that is being built.** Take a batch of two whose pull
+  requests are open when the lead proposes the next. Each of the two still holds its
+  worktree and its `target/`, and builds again whenever its pull request needs work, above
+  all after a merge, when every other open pull request takes `main` and runs the whole
+  pipeline at once. A batch is the tasks built at the same time, so the two count, and the
+  lead proposes one more. Rejected: three for each proposal, which lets the machine hold as
+  many builds as there are open pull requests.
+- **The sitting's answers are built in the main checkout.** The lead is the session the
+  sitting was held in, and it works in the main checkout, so it writes the answers there:
+  on a branch from `main` as the remote holds it, by the same commands as any change.
+  When the checkout holds work of the lead's own, as it does while the lead also builds a
+  task, that work is committed first and the lead goes back to its branch once the pull
+  request is open. Rejected: a worktree of the lead's own for it, which no session is in,
+  so that every command is aimed at another directory and left to the permission mode; and
+  a background session for it, which spends usage to hand the sitting's answers over and
+  writes them without the conversation they came from.
+- **A prompt says what became of a ticket's questions, and nothing else of the task.** A
+  session builds from its ticket and the documents, which every later session reads too,
+  so what the lead knows of a task goes into them before the session starts. Rejected: a
+  prompt that explains the task, which leaves what it says in one conversation.
+- **The lead keeps what it handed on in its conversation.** Every session writes to GitHub
+  as the contributor, and the list of sessions holds no time a session last worked at, so
+  nothing outside the lead tells a comment it handed on from a new one. It writes a line
+  for each task at the end of every turn, which is the count the next turn reads. A lead
+  that starts afresh has none and hands each open pull request to its session once: a
+  session that finds nothing to answer stops at once, so the cost is one short turn.
+  Rejected: a file of the batch's state, which is a record to keep true beside the pull
+  requests that already say what is being built.
+- **The lead discards the commits of a merged pull request's worktree.** A squashed pull
+  request's commits are on no remote once GitHub has deleted its branch, so Claude Code
+  refuses to remove the worktree until it is told to discard them. The command that does
+  so discards changes that are not committed too. So the lead first sees that the worktree
+  holds no such change and that its last commit is the pull request's last: then all it
+  discards is in the commit on `main`. Rejected: leaving each merged worktree to the
+  contributor, which leaves 500 MB of build output behind every task.
 - **Tasks go on editing the same documents.** The conflicts are small, and the session that
   meets one holds the reasoning to settle it. Rejected: a union merge for the documents,
   which joins both sides of a real conflict without a word; and a file for each decision,
@@ -630,3 +687,5 @@ contributor answered in review is rewritten there as what was asked and what was
   digest is cut off at 9500 bytes, so a session starts with the vision and a line saying
   that the digest was cut off
   ([Fit the memory note and the ready tasks in the digest](../tickets/109-fit-the-memory-note-and-the-ready-tasks-in-the-digest.md)).
+  Until it holds all three, the prompt that starts a task session tells it to read the
+  memory note, and the lead asks Tusk for the ready tasks.

@@ -4,7 +4,7 @@ title: Lead a batch of tasks
 parent: tickets/parallel-work/101-build-several-tasks-at-once
 points: 3
 priority: high
-status: pending
+status: active
 ---
 
 # Lead a batch of tasks

@@ -23,7 +23,7 @@ The planned line on the size of `AGENTS.md` in
 
 - The research behind the conventions gives "about 60–100 lines" for a root `AGENTS.md`
   and "under 200 lines" for a `CLAUDE.md`, saying that longer files reduce adherence.
-  `CLAUDE.md` imports `AGENTS.md` and adds 26 lines of its own, so a session loads 172.
+  `CLAUDE.md` imports `AGENTS.md` and adds 29 lines of its own, so a session loads 175.
 - "What you decide" is 23 of those lines. Its wording was tried three times on a fresh agent
   with ten cases, and each phrase that was added answered a case the agent had been unsure
   of, so a shorter form is tried the same way before it replaces this one.

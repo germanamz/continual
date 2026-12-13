@@ -18,6 +18,9 @@
   (`git commit -F <file>`, `gh pr create --body-file <file>`).
 - Path-scoped rules in `.claude/rules/` load when you touch matching files. Load the
   `placing-a-change` skill when planning any change.
+- Load the `leading-a-batch` skill when the contributor asks to build several tasks at once:
+  it holds how the lead proposes a batch, holds the sitting, starts a task session for each
+  task and watches their pull requests.
 - The Tusk mod (installed with `tusk claude install`) adds the Tusk MCP tools and a context
   digest, with the vision, the memory note and the tasks ready to start, at the start of each
   session.

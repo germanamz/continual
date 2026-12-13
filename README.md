@@ -62,6 +62,13 @@ its own, so that several are built side by side
 A new worktree brings the Tusk mod and a copy of the Tusk index from the main checkout
 (`.worktreeinclude`), and builds into a `target/` of its own.
 
+A session in the main checkout runs these for a batch of tasks when it is asked to lead
+one: it proposes the tasks, brings their questions to the contributor, starts a session for
+each task, and removes the worktree of each merged pull request
+([Workflow](docs/workflow.md#building-several-tasks-at-once)). Typing
+`/loop watch the batch` in that session leaves it watching the pull requests, and resuming
+the sessions whose pull requests need work.
+
 ## Contributing
 
 Read [CONVENTIONS.md](CONVENTIONS.md). Agents follow [AGENTS.md](AGENTS.md), its short form.

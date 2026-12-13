@@ -173,6 +173,10 @@ and says what was seen.
 
 ### The lead
 
+Each point was tried with Claude Code 2.1.346 by
+[Lead a batch of tasks](106-lead-a-batch-of-tasks.md), by leading batches with the skill,
+and says what was seen.
+
 - It follows the `leading-a-batch` skill (`.claude/skills/leading-a-batch/`): how to judge
   that two tasks overlap, how to lay out a question in the sitting, the command that starts
   a task session with its prompt, and what to look at when watching a batch.
@@ -180,17 +184,52 @@ and says what was seen.
   design document, when both add a crate, or when one's ticket says the other settles a
   question first. "Check the pinned version" and "Read continual.toml" are both ready, and
   both settle how the pinned version crosses `ConfigSource`, so they are not built together.
-- A task is already being built when a worktree or an open pull request is named with its
-  number.
+  The lists every task adds to are not such a section: the Decisions and the Open questions
+  of a document, `MEMORY.md`, and the "Carried over" of a later ticket.
+- A task is already being built when a worktree, an open pull request or a session is named
+  with its number. Three tasks are being built at most, and those count among them.
+- The `ready-tickets` alias reads the main checkout's files. When the checkout is not
+  `main` as the remote holds it, the lead looks at each ready ticket there, with
+  `git show origin/main:tickets/<path>.md`, since a task completed on `origin/main` is not
+  ready.
 - The sitting's answers go under Decisions in the design documents, with the open question
   removed, and into the tickets, in one pull request the contributor merges before the
-  tasks start. A batch with no question of the contributor's needs no sitting.
+  tasks start. A batch with no question of the contributor's needs no sitting. The lead
+  builds that pull request in the main checkout, on a branch it starts with
+  `git switch -c docs/settle-<what> origin/main`. When the checkout holds work of its own,
+  it commits that first and switches back once the pull request is open.
+- The prompt that starts a task session is "Build ticket `<number>`, "`<title>`"
+  (`tickets/<path>.md`). The sitting's answers are merged.", or "No sitting was held for
+  its batch." as its second sentence. Until the digest holds the memory note
+  ([Fit the memory note and the ready tasks in the digest](../109-fit-the-memory-note-and-the-ready-tasks-in-the-digest.md)),
+  it goes on: "Read MEMORY.md before you start: your first message holds the vision alone,
+  since the digest is cut off after it."
+- `git fetch origin` runs with no prompt in a background session in auto mode, as
+  `git merge origin/main -m "chore: merge main"` does, so a session takes `main` with
+  nobody watching. The settings name neither command.
 - Watching, on each turn of `/loop`: the lead reads the batch's pull requests with `gh` and
   its sessions with `claude agents --json --all`, whose `state` tells a session that is
   `working` from one that is `done`, `stopped` or `failed`. It resumes each task session
   that is not working and whose pull request has a review comment the session has not been
   handed, a failed check, or a branch behind `main`. A guard check that waits for its label
   is not a failed check.
+- What the lead reads a pull request with: `gh pr list --state all --head <branch>` for its
+  number, its state and its last commit; `gh pr checks <n> --json name,bucket,link`, where
+  a failed check is one in the `fail` bucket; three `gh api` calls for the ids of its
+  comments, on `issues/<n>/comments`, `pulls/<n>/comments` and `pulls/<n>/reviews`; and
+  `git merge-base --is-ancestor origin/main <last commit>`, which fails when the branch is
+  behind. The list of sessions holds interactive sessions of other repositories too, so a
+  task's session is the one of `kind` `background` whose `name` is the number.
+- In zsh a shell variable named `path` is the `PATH`: a loop over those three paths that
+  names its variable so finds no `gh` on its next line.
+- `claude rm <id>`, run right after `claude stop <id>`, can refuse with "a Claude Code lock
+  on the worktree names a process that is still running". Run again a moment later, it
+  removes the session, the worktree and the branch. A session that had finished its turn
+  is still listed as `done` after the stop, with the main checkout as its `cwd`.
+- `claude rm <id> --discard-unpushed <commit>@<worktree>` discards changes that are not
+  committed along with the commits, while the worktree is still at that commit. So the
+  lead looks for itself first: `git -C <worktree> status --porcelain` prints nothing, and
+  `git -C <worktree> rev-parse HEAD` is the pull request's last commit.
 - Every session writes to GitHub as the contributor, and the list of sessions holds no time
   a session last worked at, so nothing on GitHub tells the contributor's comments from an
   agent's replies. The lead keeps count in its own conversation: when a task session
