@@ -21,6 +21,18 @@ GitHub.
 [Distribution: design](../../../docs/distribution.md#design) and the release-please decision in
 [decisions](../../../docs/distribution.md#decisions).
 
+## Carried over
+
+- The version is written in more places than `[workspace.package]`. A product crate that
+  another depends on is named in `[workspace.dependencies]` of the root `Cargo.toml` with the
+  version beside its path, `continual-engine` and `continual-vocabulary` so far
+  ([Distribution: the product crates](../../../docs/distribution.md#the-product-crates)).
+  The release pull request moves these with the version. When one lags, cargo refuses the
+  workspace (`failed to select a version for the requirement`), so every check of that pull
+  request fails until they agree.
+- The dry run in CI only warns of a version that is on crates.io already, so the pull
+  requests between two releases pass it.
+
 ## Behaviours to test
 
 - A push to `main` with a `feat` or `fix` commit opens or updates the release pull request.
