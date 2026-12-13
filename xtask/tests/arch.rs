@@ -374,9 +374,7 @@ fn workspace(crates: &[(&str, &str)], arch: &str) -> tempfile::TempDir {
         write_file(dir.path(), &format!("{directory}/src/lib.rs"), source);
     }
     write_file(dir.path(), "arch.toml", arch);
-    let status = std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir.path())
+    let status = xtask::git::command(dir.path())
         .args(["init", "--quiet"])
         .status()
         .expect("git runs");

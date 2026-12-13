@@ -44,6 +44,24 @@ tusk claude install       # optional: the Tusk mod for Claude Code sessions
 | `cargo xtask guard` | Changes to existing tests and gates that need a contributor's approval |
 | `cargo xtask attribution --file <msg>` | Rejects AI attribution in a commit message |
 
+## Task sessions
+
+A task can be built by a background Claude Code session in a git worktree and on a branch of
+its own, so that several are built side by side
+([Workflow](docs/workflow.md#task-sessions-and-the-lead)). Run these from the main checkout:
+
+| Command | What it does |
+| --- | --- |
+| `claude --bg --worktree <number>-<slug> --name <number> --permission-mode auto "<prompt>"` | Starts a session in `.claude/worktrees/<number>-<slug>/`, on the new branch `worktree-<number>-<slug>` from `origin/main`, and prints the session's id. The prompt names the ticket by its number. |
+| `claude agents` | Lists the sessions. `claude agents --json --all` prints them for a script, each with its `id`, `name` and `state`, and with `waitingFor` when it waits at a permission prompt. |
+| `claude attach <id>` | Opens a session in this terminal, where a permission prompt is answered. `claude logs <id>` shows its recent output. |
+| `claude stop <id>` | Stops a session. Its conversation and its worktree stay. |
+| `claude stop <id>`, then `claude --resume <session id> --bg "<what its pull request needs>"` | Resumes a session that finished its turn, in its worktree and with its whole conversation. Stop it first: resuming a session that still runs starts a copy of it, and the copy works in the main checkout. |
+| `claude rm <id>` | Removes a session with its worktree and its branch. It refuses while the worktree holds changes that are not committed or commits that are on no remote, and says what to do: for the commits, it prints the command that discards them. |
+
+A new worktree brings the Tusk mod and a copy of the Tusk index from the main checkout
+(`.worktreeinclude`), and builds into a `target/` of its own.
+
 ## Contributing
 
 Read [CONVENTIONS.md](CONVENTIONS.md). Agents follow [AGENTS.md](AGENTS.md), its short form.

@@ -36,7 +36,10 @@ cannot build past ends in a draft pull request. The rules are R2, G7 and G13.
   contributor (AGENTS.md)". Under G7 the report is a draft pull request, and for most
   blocks there is nothing to report: the command is not run. The block on `git stash`
   already has a message of its own that says what to do instead.
-- A comment at the top of `stop-checks.sh` says the agent can "stop and report a failure".
+- A comment at the top of `stop-checks.sh` says the agent can "stop and report a failure",
+  and its message ends "Fix them, or stop and tell the contributor which checks fail". A
+  task session that it brought back also found that the message names the failing check
+  and not its findings, which the edit hook had printed as `path:line: message`.
 - The tests of `xtask/tests/hooks.rs` pin "Blocked" in a block's message and not its
   ending. `cargo xtask mutants` does not change a shell script, so a test of the new
   wording is shown able to fail by breaking the hook by hand (T12).

@@ -100,9 +100,7 @@ fn the_command_checks_a_title() {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let status = Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    let status = xtask::git::command(dir)
         .args([
             "-c",
             "user.name=Test",

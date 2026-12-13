@@ -131,6 +131,10 @@ This document describes how the checks work and why they are built this way.
   pull-request body. Human co-authors and ordinary prose pass.
 - **`ci`** runs the pipeline. Its step list is data in `xtask/src/pipeline.rs`, so the order,
   the arguments and the required-tool table are tested.
+- Every git command of these checks goes through one function of `xtask/src/git.rs`. It
+  points git at the repository the check runs in and clears the variables that name
+  another one: `GIT_DIR` and the others that `git rev-parse --local-env-vars` prints. The
+  tests that build a repository in a temporary directory start git through it too.
 
 ### Library crates
 
@@ -201,7 +205,8 @@ also runs on the pull-request description.
 
 `lefthook.yml` installs three hooks with `lefthook install`: `pre-commit` runs `cargo fmt` and
 the comments check on staged Rust files, `commit-msg` runs `committed` and the attribution
-check, and `pre-push` runs `cargo xtask ci`.
+check, and `pre-push` runs `cargo xtask ci`. Every worktree of the repository shares the
+hooks, and each runs in the worktree that commits or pushes.
 
 ### CI
 
@@ -324,6 +329,15 @@ Continual is built.
 - **The `xtask` pipeline stays linear until it retires.** Choosing which failures stop a run is
   the `required` setting of Continual's [pipeline](pipeline.md#pipelines), so `xtask` does not
   grow its own version first.
+- **A git command of the checks acts on the repository it is pointed at.** Take a push from
+  a linked worktree. Git sets `GIT_DIR` for everything the `pre-push` hook starts, and
+  `GIT_DIR` wins over `git -C <directory>`. A test that builds a history in a temporary
+  directory then writes to the real repository: a refused push left empty commits on its
+  branch and a tag, and marked the shared repository bare. So one function starts every
+  git command, cleared of the variables that name a repository. Rejected: clearing them in
+  the hook's command alone, which leaves the tests open to any other hook that runs them;
+  and in the tests' helpers alone, which leaves a check reading another repository than
+  the one it runs in.
 
 ## Open questions
 

@@ -1303,6 +1303,16 @@ on that runtime, and maps the verdict to the exit code (A2).
 
 ## Open questions
 
+- What a tool inherits when Continual runs from a git hook. A tool inherits Continual's
+  environment ([commands](#commands)). Take a `pre-push` hook in a linked worktree, where
+  `.git` is a file: git hands everything the hook starts a `GIT_DIR` that names the
+  worktree's git directory, and `GIT_DIR` wins over `git -C <directory>`. A step whose
+  tests build a repository in a temporary directory then write to the repository that is
+  pushed. This repository's own tests did so before its `xtask` cleared those variables for
+  the git commands it starts ([Checks: decisions](checks.md#decisions)). Nothing says
+  whether Continual clears the variables that name a repository for the tools it launches,
+  hands them on as git set them, or leaves each tool to clear them
+  ([Install git hooks that run events](../tickets/first-release/4-events/073-install-git-hooks.md)).
 - What a `run` that holds no word is, such as `run = ""`. The engine's configuration input
   holds a tool step's command as a program and its arguments, so a `run` without a program
   cannot reach the engine as a command, and the configuration adapter meets it first, when

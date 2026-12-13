@@ -125,9 +125,7 @@ fn findings_print_as_clickable_locations() {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let status = Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    let status = xtask::git::command(dir)
         .args(args)
         .status()
         .expect("git runs");
