@@ -120,6 +120,10 @@ context adapters into the engine core.
 - The reason of a step that was not launched starts with the path it is about, so the
   terminal's line reads
   `check failed: not launched: /repository/scripts/check: Permission denied (os error 13)`.
+  A file that is not launched and hides another file of the program's name has a longer
+  reason, which ends with that file after a semicolon and holds a comma:
+  `; it hides /usr/bin/lint, the next file of that name`
+  ([Pipeline: commands](../../../docs/pipeline.md#commands)).
 - `continual run ci ci` runs `ci` once: a pipeline is in a run once, however often the
   command names it.
 

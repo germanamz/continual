@@ -173,12 +173,17 @@ directory is not there.
 The first file of a program's name on the `PATH` is the program, whether that file may be
 executed or not. A file that may not be executed therefore hides a program of the same name
 further along the `PATH`, where a shell would pass over it: the step could not run, and the
-reason names the file.
+reason names the file. The reason names the next file of that name too, when there is
+one, so a developer sees which program the first file hides. Take a `PATH` of
+`/opt/tools:/usr/bin` with a `lint` in both, of which the first may not be executed. The
+reason is
+`/opt/tools/lint: Permission denied (os error 13); it hides /usr/bin/lint, the next file of that name`.
 
-> Planned: [Say which program a file on the PATH hides](../tickets/099-say-which-program-a-file-on-the-path-hides.md)
-
-The reason then names the next file of that name further along the `PATH` too, when there
-is one, so a developer sees which program the first file hides.
+The next file is the next one Continual would have tried. On Windows that can be a file
+of the same directory under a later extension of `PATHEXT`, as `lint.cmd` is beside a
+`lint.exe` that Windows does not run. The same file met again is no other file: a
+directory that the `PATH` names twice, or names again by a link, adds nothing to the
+reason.
 
 > Planned: [Let a step name the exit codes that do not fail it](../tickets/098-let-a-step-name-the-exit-codes-that-do-not-fail-it.md)
 
@@ -857,7 +862,9 @@ bridge:
   program, so the engine can print the install command. A directory that is not there,
   and a file that the platform does not launch, are not launched, each with a reason that
   starts with the path it is about, such as
-  `/repository/scripts/check: Permission denied (os error 13)`.
+  `/repository/scripts/check: Permission denied (os error 13)`. The reason of a file that
+  is not launched ends with the file it hides, when it hides one. The adapter looks for
+  that file only once a launch has failed, so a launch that succeeds reads nothing more.
 
   The adapter enforces each command's time limit (A3), and it measures the time itself,
   so the engine needs no clock. It starts every tool in a process group of its own, and
@@ -1101,11 +1108,28 @@ on that runtime, and maps the verdict to the exit code (A2).
 - **The first file of a program's name on the `PATH` is the program.** Take a `PATH` of
   `/opt/tools:/usr/bin`, where `/opt/tools/lint` is a file that may not be executed and
   `/usr/bin/lint` is the program. A shell passes over the first and runs the second.
-  Continual takes the first, and the step is not launched, with that file in its reason.
+  Continual takes the first, and the step is not launched, with that file in its reason
+  and the file it hides after it.
   A file under a program's name that cannot run is a mistake on the machine, and Continual
   reports a mistake where running another file would hide it. Rejected: passing over a
   file that may not be executed, as a shell does, which runs a program other than the
   first of its name without a word.
+- **The file that a program's file hides is the next one Continual would have tried, when
+  that is another file.** Take a `PATH` of `/usr/bin:/bin` on a system where `/bin` is a
+  link to `/usr/bin`, as it is on most Linux systems, and a `/usr/bin/lint` that may not
+  be executed. The next candidate of the lookup, `/bin/lint`, is the same file under another
+  path, and a reason that named it would report a duplicate that is not there. So the
+  adapter passes over a candidate that is the program's file again, in a directory that
+  the `PATH` names twice or names again by a link, and names the next candidate that is
+  a file, whether that one may be executed or not. On Windows the candidates of one
+  directory differ by their extension, so the hidden file can be `lint.cmd` beside a
+  `lint.exe` that Windows does not run, and a program named by a path can hide a file
+  that way too. The reason names one file. Rejected: only a file in a later directory of
+  the `PATH`, which says nothing of `lint.cmd`, hidden the same way, and needs a rule of
+  its own for which candidates count; the next candidate that is a file, whatever file
+  it is, which names the program's own file wherever the `PATH` repeats a directory; and
+  every file of that name further along, which makes a list of a reason that is one
+  line, when the next file is the one that would have run.
 - **A command ends once its tool has exited and both its outputs have ended, and its time
   limit bounds the rest.** Every line is then handed over before the outcome. Take a tool
   that starts a server in the background and exits with code 0, while the server still
