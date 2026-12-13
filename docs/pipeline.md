@@ -1117,19 +1117,21 @@ on that runtime, and maps the verdict to the exit code (A2).
 - **The file that a program's file hides is the next one Continual would have tried, when
   that is another file.** Take a `PATH` of `/usr/bin:/bin` on a system where `/bin` is a
   link to `/usr/bin`, as it is on most Linux systems, and a `/usr/bin/lint` that may not
-  be executed. The next candidate of the lookup, `/bin/lint`, is the same file under another
-  path, and a reason that named it would report a duplicate that is not there. So the
-  adapter passes over a candidate that is the program's file again, in a directory that
-  the `PATH` names twice or names again by a link, and names the next candidate that is
-  a file, whether that one may be executed or not. On Windows the candidates of one
-  directory differ by their extension, so the hidden file can be `lint.cmd` beside a
-  `lint.exe` that Windows does not run, and a program named by a path can hide a file
-  that way too. The reason names one file. Rejected: only a file in a later directory of
-  the `PATH`, which says nothing of `lint.cmd`, hidden the same way, and needs a rule of
-  its own for which candidates count; the next candidate that is a file, whatever file
-  it is, which names the program's own file wherever the `PATH` repeats a directory; and
-  every file of that name further along, which makes a list of a reason that is one
-  line, when the next file is the one that would have run.
+  be executed. The next candidate of the lookup, `/bin/lint`, is the same file under
+  another path, and a reason that named it would report a duplicate that is not there.
+  So the adapter passes over a candidate that is the program's file again, in a
+  directory that the `PATH` names twice or names again by a link, and names the next
+  candidate that is a file, whether that one may be executed or not. On Windows the
+  candidates of one directory differ by their extension, so the hidden file can be
+  `lint.cmd` beside a `lint.exe` that Windows does not run, and a program named by a path
+  can hide a file that way too. The reason names one file. Two names that a hard link
+  gives one file count as two files, since nothing in their paths tells that they are
+  one. Rejected: only a file in a later directory of the `PATH`, which says nothing of
+  `lint.cmd`, hidden the same way, and needs a rule of its own for which candidates
+  count; the next candidate that is a file, whatever file it is, which names the
+  program's own file wherever the `PATH` repeats a directory; and every file of that
+  name further along, which makes a list of a reason that is one line, when the next
+  file is the one that would have run.
 - **A command ends once its tool has exited and both its outputs have ended, and its time
   limit bounds the rest.** Every line is then handed over before the outcome. Take a tool
   that starts a server in the background and exits with code 0, while the server still
