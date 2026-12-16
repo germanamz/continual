@@ -58,9 +58,15 @@ and composition roots (X2). Configuration: read in the composition root, passed 
 choice. If the choice would add a port or a core, or cross a boundary, it is a question of the
 contributor's (G13).
 
+**Before the first edit**, go through the list of what needs the contributor (G14). Ask a
+question of direction, or one of the contributor's, that nothing written on `main` settles, alone
+in a message, and start nothing until the answer comes.
+
 **A question of the contributor's** met while building does not stop the work: build your
 best answer and open the pull request as a draft, with the question first in its description
-(G13). Only a blocker ends the work early, in a draft pull request with what is built so far:
+(G13). A question of direction (G14, items 1 to 3) is the exception: build no answer to it,
+and stop in a draft pull request with the question first. Otherwise only a blocker ends the
+work early, in a draft pull request with what is built so far:
 a check that fails for a reason outside the change, a dependency that cannot be verified, or
 a test that conflicts with the requirement (G7).
 

@@ -28,6 +28,10 @@ and [Harness](../../../docs/harness.md).
   ([Workflow: the review gate](../../../docs/workflow.md#the-review-gate)), so this
   repository's `continual.toml` lists only `merge` under the gate's `ask`, and the behaviours
   the mod must keep are those the `xtask` hook tests check now.
+- The mod's gate asks before every merge when `merge` is listed under `ask`, while agents are
+  to merge what needs no contributor with no prompt. What the mod does with such a merge is an
+  [open question of the workflow](../../../docs/workflow.md#open-questions), settled with the
+  contributor before this task starts.
 
 ## Behaviours to test
 

@@ -40,16 +40,19 @@ The rules are in [CONVENTIONS.md](../CONVENTIONS.md): the design-document and ti
    points and split into tasks of 1, 2 or 3 points, grouped under stories and epics, each
    created as `pending`. Both are reviewed like any other change, before or together with the
    work.
-2. **Work.** The ticket goes to `active`. The agent names the placement step, writes the
-   failing test first, keeps the diff within the layers it named, and commits as it works.
+2. **Work.** The agent asks first what only the contributor can answer
+   ([what needs the contributor](#what-needs-the-contributor)). Then the ticket goes to
+   `active`. The agent names the placement step, writes the failing test first, keeps the
+   diff within the layers it named, and commits as it works.
 3. **Pull request.** `cargo xtask ci` passes. The agent pushes its commits and opens a pull
    request without asking, says so in one line with its link, and stops (the review gate).
-   Its description starts with what the contributor answers and confirms
-   ([what an agent decides](#what-an-agent-decides)). By then the design documents describe
-   the change, the markers it fulfils are gone, its tickets are `completed`, any work left
-   for later is a new ticket listed under "Follow-ups", and what came up while building is
-   in the tickets that will meet it or under the documents' open questions (K10). The
-   contributor reviews the pull request and merges it.
+   Its description starts with whether the change needs the contributor, and with what the
+   contributor answers and confirms ([what an agent decides](#what-an-agent-decides)). By
+   then the design documents describe the change, the markers it fulfils are gone, its
+   tickets are `completed`, any work left for later is a new ticket listed under
+   "Follow-ups", and what came up while building is in the tickets that will meet it or
+   under the documents' open questions (K10). The contributor reviews the pull request and
+   merges it.
 
 Work that is dropped loses its ticket and its planned markers in the same change.
 
@@ -185,15 +188,17 @@ under Decisions in the area's design document, with the ways it rejected. The se
 reading the agent settled where a ticket, the design or a rule read two ways. A name, a
 shape inside one crate or the layout of a test is neither.
 
-A question of the contributor's that is known when a task is chosen is settled with the
-contributor before the work starts, in the sitting when the task is part of a batch
-([building several tasks at once](#building-several-tasks-at-once)). One the agent meets,
-in the ticket or while building, does not stop it: it finishes the task on its best answer
-and opens the pull request as a draft, with the question first in its description. The best
-answer is built in full, a changed port or a new crate included, since nothing merges
-before the contributor answers there. Until then the question stands under Open questions
-in the area's design document with the answer that is built, and under "Carried over" in
-any other ticket that depends on it. The agent reworks what the answer changes.
+A question of the contributor's that is known before the work starts, when the task is chosen
+or when the agent reads its ticket, is settled with the contributor first, in the sitting when
+the task is part of a batch ([building several tasks at
+once](#building-several-tasks-at-once)). One the agent meets while building does not stop it,
+unless it is one of direction ([what needs the contributor](#what-needs-the-contributor)): it
+finishes the task on its best answer and opens the pull request as a draft, with the question
+first in its description. The best answer is built in full, a changed port or a new crate
+included, since nothing merges before the contributor answers there. Until then the question
+stands under Open questions in the area's design document with the answer that is built, and
+under "Carried over" in any other ticket that depends on it. The agent reworks what the answer
+changes.
 
 The agent acts on a doubt before it flags it. What it does not know, it tries: it runs the
 command, builds the case or reads the source, in a scratch repository or a throwaway pull
@@ -206,13 +211,13 @@ flagged: an unknown, such as what only another person or a machine out of the ag
 can show, or an ambiguity, a place where the ticket, the design or a rule reads two ways
 and none of the goals tells the readings apart.
 
-The pull request says first what the contributor answers and confirms. Its description
-starts with a section of its own for the open questions, the unknowns, the ambiguity, the
-decisions the agent made and the guard's findings, and the line the agent says when the
-pull request is open counts them. The section is never left out: a heading with nothing
-under it says so. A blocker, an open question, or an unknown that the change's correctness
-rests on makes the pull request a draft, and nothing else does. Once what made it a draft
-is settled, the agent rewrites the item and marks the pull request ready.
+The pull request says first what the contributor answers and confirms. Its description starts
+with a section of its own for whether the change needs the contributor, the open questions,
+the unknowns, the ambiguity, the decisions the agent made and the guard's findings, and the
+line the agent says when the pull request is open counts them. The section is never left out:
+a heading with nothing under it says so. A blocker, an open question, or an unknown that the
+change's correctness rests on makes the pull request a draft, and nothing else does. Once what
+made it a draft is settled, the agent rewrites the item and marks the pull request ready.
 
 The description explains each question and each decision in full, so that the contributor
 answers from it alone: the problem as an example, every way the agent weighed with its
@@ -235,6 +240,67 @@ test failing in the draft, as the evidence. One
 edit to an existing test is the agent's to make: an edit that only lets the test compile,
 such as a line added where a record gained a field. The agent names each site in the pull
 request, under the guard's findings, and the guard reports it too.
+
+### What needs the contributor
+
+The full rule, with its list, is G14. The contributor's attention goes to the changes that
+need it: those that set the direction of Continual, that add what nobody planned, that
+conflict with the vision or a rule, that rest on a guess, that reach far, that change the
+rules themselves, that are hard to undo or touch security, that are not proven, and those the
+contributor asked to see. An agent that cannot place a change takes it for one of them.
+
+The agent goes through the list twice.
+
+- **Before it starts**, it looks for questions of direction, and for those that are the
+  contributor's to settle, that nothing written on `main` answers. With none, it says the goal
+  of the task, the line of the vision or the design the task serves and what it will touch,
+  and starts without waiting. With one, it asks, alone in a message, and starts nothing until
+  the contributor answers. In a batch, the sitting has asked these questions already
+  ([building several tasks at once](#building-several-tasks-at-once)), and a task session
+  that still finds one asks it and stops.
+- **When the change is ready**, the pull request says first whether it needs the contributor,
+  under which items of the list, and for a behaviour that someone using Continual sees, which
+  document settled it. The line that announces the pull request says so too, and the
+  contributor sees there which pull requests wait for their judgement.
+
+Take a task that has a report name the file another one hides, where the design says which
+files count. A case the design does not name comes up, and it is like one the design answers.
+The agent follows the design, names it, and the case does not need the contributor. Had
+nothing written answered it, the agent's pick would be a guess at what Continual does for its
+users, and the pull request would need the contributor.
+
+Agents do not define direction. An agent may propose one, but it builds no answer to a
+question of direction and writes none down as settled, even when it meets the question with
+the work half done: it stops, commits what does not rest on it, and opens a draft pull request
+with the question first. How a change is built, inside the layers it named, is the agent's,
+and asks for no one.
+
+### Merging what needs no contributor
+
+> Planned: [Let agents merge what needs no contributor](../tickets/agent-merges/110-let-agents-merge-what-needs-no-contributor.md)
+
+A pull request that needs no contributor is merged by an agent, and the contributor reads of
+it afterwards. Every other one is the contributor's to merge.
+
+- **The session that merges did not build the change.** A fresh session, told the pull
+  request's number and nothing else of it, reads the ticket, the description and the diff and
+  goes through the list itself. It merges when no item holds. When one does, or it cannot
+  tell, it says which on the pull request, and the pull request is the contributor's.
+- **GitHub holds what GitHub can see.** `main` takes a pull request only when every required
+  check has passed on a branch that holds the tip of `main`, and when no review thread is
+  open. The guard is one of the checks, so a pull request with a finding waits for the label
+  that only the contributor adds.
+- **What is merged is what was read.** The merge names the commit the session went through, so
+  a push that came later stops it. One pull request is merged at a time, and the next one
+  takes `main` first.
+- **Every merge is reported**, in a line or two: the link, why no item of the list holds, each
+  behaviour someone using Continual will see, and how to revert it.
+- **A merge that breaks `main` is reverted first.** The agent opens the revert at once and
+  tells the contributor, before it looks for the cause. A revert that takes tests out is a
+  guard finding, so the contributor merges it.
+- **An agent's merge confirms no decision.** An entry under Decisions that an agent settled and
+  an agent merged names what it followed. A later agent follows that source and not the entry,
+  until the contributor confirms it.
 
 ## Design
 
@@ -296,8 +362,9 @@ its design and does not repeat them.
   so each rule traces back to its reasons and sources. Where a tool checks a rule, the tool's
   configuration is the source of truth.
 - `AGENTS.md` is the short form: commands, paths, the hard invariants, one line per
-  tool-checked rule, what an agent decides, and a single `IMPORTANT`, on the review gate
-  (D18). `CLAUDE.md` imports it and adds what is specific to Claude Code.
+  tool-checked rule, what an agent decides, what needs the contributor, and a single
+  `IMPORTANT`, on the review gate (D18). `CLAUDE.md` imports it and adds what is specific to
+  Claude Code.
 - The path-scoped rules in `.claude/rules/` load when an agent touches matching files:
   `core.md` for the cores, `libraries.md` for library crates, `adapters.md` for adapters and
   binaries, `tests.md` for tests and `docs.md` for `docs/` and `tickets/`.
@@ -401,9 +468,9 @@ the review gate. This repository's `continual.toml` lists only `merge` under the
 ### Pull requests
 
 `.github/pull_request_template.md` starts with the section for what the contributor answers
-and confirms: the open questions, the unknowns, the ambiguity, the decisions the agent made
-and the guard's findings, each under a heading of its own
-([what an agent decides](#what-an-agent-decides)). Then come the summary, the motivation
+and confirms: whether the change needs the contributor, the open questions, the unknowns, the
+ambiguity, the decisions the agent made and the guard's findings, each under a heading of its
+own ([what an agent decides](#what-an-agent-decides)). Then come the summary, the motivation
 (the ticket or the behaviour in `VISION.md`), the placement step and layers touched,
 implementation details, rule departures, tests added, evidence, the definition-of-done
 checklist and follow-ups. Rules R3 to R5 govern titles, descriptions and attribution.
@@ -534,6 +601,28 @@ contributor answered in review is rewritten there as what was asked and what was
   rework on a task of 3 points at most. It works only when the pull request explains the
   question in full. Rejected: stopping at the question; and stopping only when a contributor
   is in the conversation, which gives the rule two modes that an agent must tell apart.
+- **The contributor is asked for by a list, and what cannot be placed is on it.** Take two
+  changes to this repository: one of 27 lines that changed what the architecture check
+  prints, and one of 2,000 lines inside the engine core. The first touched a check every later
+  change has to pass, and the second reached no code outside that core. So the list asks
+  what a change reaches and what it decides. Rejected: a limit on lines or files, which
+  sends the second change to the contributor and lets the first one through; and leaving it
+  to each agent's sense of what matters, which two agents do not share.
+- **A behaviour that a document settles does not need the contributor.** Most tasks settle a
+  case that someone using Continual will see. The contributor chose to look at the ones that
+  nothing on `main` answers. The cost is learning of some cases after the merge. Rejected:
+  looking at every such decision, which leaves most features waiting; and leaving every case
+  to the agents, which lets them shape the product a little at a time. A ticket is not such a
+  document: agents write tickets too, so one could plan a flag and the next one build it as
+  the contributor's choice.
+- **What is known before the work starts is asked before it starts.** An answer takes the
+  contributor the same time before the work as after it, and before it there is nothing to
+  rework. Rejected: building a best answer to a question the ticket already holds, as the
+  agent does with one it meets while building.
+- **No agent builds an answer to a question of direction.** Take a task that can be finished
+  only with a command the vision does not name. Built, the command is there to argue from,
+  and the contributor is asked whether to take it out and not whether Continual should have
+  it. Rejected: treating it like any other question met while building.
 - **What is the contributor's follows what the contributor has kept so far**: what a user of
   Continual sees, where things live, the rules, and what binds more than one task. The goals
   an agent picks by are ranked, so two agents that meet the same question pick the same way.
@@ -613,8 +702,38 @@ contributor answered in review is rewritten there as what was asked and what was
   which joins both sides of a real conflict without a word; and a file for each decision,
   which ends an area's design being read whole in one place.
 
+> Planned: [Let agents merge what needs no contributor](../tickets/agent-merges/110-let-agents-merge-what-needs-no-contributor.md)
+
+- **The session that merges is not the one that built.** The session that wrote a change has
+  already decided that each of its choices was right, so asked whether the change needs the
+  contributor, it says no to its own work. Rejected: the builder merging what it declared to
+  need no one; and a reviewer that answers the builder, which then passes on the verdict on
+  its own work.
+- **GitHub holds the checks, and the hook holds the form of the command.** Take the pull
+  request that was merged here while its guard and its Windows tests had failed, since `main`
+  required no check. Rules in prose and hooks on one machine do not stop that, and a rule on
+  `main` does, whoever merges. The hook is left with one thing: it asks the contributor before
+  any merge but the plain one that names the commit that was read. Rejected: the hook asking
+  GitHub for the checks itself, which repeats what `main` can require and holds only for the
+  commands the hook sees.
+- **An agent's merge confirms no decision.** Take an agent that settles a case by a sentence
+  of the design and writes it under Decisions, and the next one that settles a further case by
+  that entry. After a few such steps the design says what no contributor ever chose, each step
+  naming a document. So a later agent goes back to the source. Rejected: counting every entry
+  on `main` as the contributor's answer.
+
 ## Open questions
 
+- Whether agents get a GitHub account of their own. Every session writes to GitHub as the
+  contributor, so GitHub cannot tell an agent's merge, or the guard approval label, from the
+  contributor's, and only the hooks and the rules hold an agent to them. With an account of
+  their own, `main` could require the contributor's approval where the list asks for it. It
+  costs a second account to keep, with its keys on each machine.
+- What Continual's own harness mod does with a merge once it replaces the shell hooks. Its
+  gate asks before every merge when `merge` is listed under `ask`
+  ([Harness](harness.md#the-review-gate)), so an agent's merge of what needs no contributor
+  would wait at a prompt again
+  ([Replace the shell hooks with the Claude Code mod](../tickets/first-release/8-self-hosting/095-replace-the-shell-hooks-with-the-claude-code-mod.md)).
 - Whether a tool checks the ticket numbers. Two pull requests can each add a ticket with the
   next number under different slugs, such as `101-read-the-lock-file.md` and
   `101-report-a-missing-tool.md`: the files do not conflict, so both merge and two tickets

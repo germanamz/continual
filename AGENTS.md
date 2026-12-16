@@ -119,18 +119,36 @@ bring a branch up to date, commit, then merge `main` into it. Force pushes stay 
   vision, then those answers, then the least machinery a current use needs, then the smallest
   change, for your own decisions and for a best answer alike. The order picks an answer: it
   does not make a question yours.
-- A question of the contributor's that you meet does not stop you: build your best answer in
-  full and open a draft PR with the question first. Nothing merges until the contributor
-  answers. The exception is what an existing test expects: never change it.
+- A question of the contributor's that you meet while building does not stop you, unless it is
+  one of direction: build your best answer in full and open a draft PR with the question first.
+  Nothing merges until the contributor answers. The exception is what an existing test expects:
+  never change it.
 - Only three things are blockers (G7): a check failing for a reason outside the change, a
   dependency that cannot be verified, a test that conflicts with the requirement or looks
   wrong. Build everything else, fix nothing outside your change, and open a draft PR with the
   blocker first.
 - Try what you do not know, on CI too, and settle what reads two ways, as a decision, before
-  you flag either. The PR starts with the open questions, unknowns, ambiguity, decisions and
-  guard findings, each "None" when empty, and the line that announces it counts them. It is a
-  draft only for an open question, a blocker, or an unknown its correctness rests on, and you
-  mark it ready once that is settled.
+  you flag either. The PR starts with whether it needs the contributor, then the open
+  questions, unknowns, ambiguity, decisions and guard findings, each "None" when empty, and the
+  line that announces it counts them. It is a draft only for an open question, a blocker, or an
+  unknown its correctness rests on, and you mark it ready once that is settled.
+
+## What needs the contributor
+
+- Go through the list of G14 before you start and again before you open the PR. Questions of
+  direction: another vision, scope or order of the work, a feature no document describes, a
+  task that asks for what the vision or a rule rules out. The rest: an uncertain requirement, a
+  large blast radius, a guard finding, what is hard to undo, security, what is unproven, what the
+  contributor asked to see. When you cannot tell, it needs them.
+- With no question, say the goal, the line of the vision or the design it serves and what you
+  will touch, and start. A question of direction, or one of the contributor's, that no document
+  on `main` settles is asked loudly: alone in a message, and you start nothing until the answer
+  comes. A ticket alone settles neither.
+- Never define direction. Propose it, and build no answer to it: when you meet such a question
+  while building, stop, commit what does not rest on it, and open a draft PR with the question
+  first.
+- The PR and the line that announces it say first whether they need the contributor, and why.
+  Never split a change, or word it, to keep it off the list.
 
 ## Commits and PRs
 
