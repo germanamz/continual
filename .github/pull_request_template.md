@@ -2,9 +2,13 @@
 
 <!-- First in the description and never left out (G13). Write "None" under a heading with nothing to say, so that an empty one is a statement. Before listing an unknown, try it; before listing an ambiguity, settle it by the rules and the goals. Keep this section true until the merge: when the contributor answers, rewrite the item as what was asked and what was answered, since the merged description is the commit on main. A blocker (G7) goes here, before the first heading: what blocks the task, the evidence, and what is built so far. -->
 
+### Needs the contributor
+
+<!-- "Yes", with each item of G14's list that holds and why, or "No", with what on main settled each doubt. When you cannot tell, it is yes. A change that someone using Continual sees is a "No" only when the vision, a convention, a design document or an earlier answer of the contributor on main settles it: name which. -->
+
 ### Open questions
 
-<!-- Each question of the contributor's that you built an answer for. One makes the pull request a draft. For each: the setup, as an example of the problem; every way you weighed, with what it costs; the way you built and why, naming what you followed; what in the change rests on it; what the contributor is asked to do. -->
+<!-- Each question of the contributor's that you built an answer for, and each question of direction (G14), which you build none for: say so. One makes the pull request a draft. For each: the setup, as an example of the problem; every way you weighed, with what it costs; the way you built and why, naming what you followed; what in the change rests on it; what the contributor is asked to do. -->
 
 ### Unknowns
 
@@ -52,7 +56,7 @@
 
 ## Definition of done
 
-- [ ] The first section holds every open question, unknown, ambiguity, decision and guard finding, or says "None".
+- [ ] The first section says whether the change needs the contributor, and holds every open question, unknown, ambiguity, decision and guard finding, or says "None".
 - [ ] Placement step named, and the diff stays within those layers.
 - [ ] Each new behaviour has a test that was seen failing first.
 - [ ] `cargo xtask ci` passes.

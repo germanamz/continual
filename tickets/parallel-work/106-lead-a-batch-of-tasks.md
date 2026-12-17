@@ -1,6 +1,7 @@
 ---
 type: ticket
 title: Lead a batch of tasks
+blocks: tickets/agent-merges/112-have-the-lead-merge-the-pull-requests-of-its-batch
 parent: tickets/parallel-work/101-build-several-tasks-at-once
 points: 3
 priority: high

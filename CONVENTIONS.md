@@ -6,11 +6,10 @@ tool checks a rule, the tool's configuration is the source of truth and this fil
 it.
 
 The research behind these rules (the audit of the hexagonal pattern, the reasons and the
-sources for each rule, and the evidence on rule-file size) is the clean-hexagon doc,
-"Clean ports and adapters agent rules":
-<https://claude.ai/artifact/Ks8VYF57ui3Buoy9nvaMof>. Rule IDs here match that doc. Rules with
-IDs the doc does not have (C, H, K, R and G13) are specific to Continual. This file stands on
-its own for anyone who cannot open the doc.
+sources for each rule, and the evidence on rule-file size) is the clean-hexagon doc, "Clean
+ports and adapters agent rules": <https://claude.ai/artifact/Ks8VYF57ui3Buoy9nvaMof>. Rule IDs
+here match that doc. Rules with IDs the doc does not have (C, H, K, R, G13 and G14) are
+specific to Continual. This file stands on its own for anyone who cannot open the doc.
 
 ## 1. How to read this
 
@@ -356,7 +355,8 @@ W6 in the doc is specific to Go and does not apply.
 | G10 | Do not add docs or comments to code you did not change, or helpers and flexibility the task does not need. | A | review |
 | G11 | Finish with evidence: the commands run and their results, in the PR description. | A | PR template |
 | G12 | Act on review findings about correctness, requirements and rules, not on every stylistic suggestion. | J | review |
-| G13 | An agent settles the questions the design leaves open, except those that are the contributor's: what someone using Continual sees or writes, where something lives, a rule or a check's configuration, what an existing test expects, two goals or rules that pull apart, and an answer another open ticket depends on. A question of the contributor's met while building does not stop the work: the agent builds its best answer and opens a draft PR with the question first. The lists in full, the goals the agent picks by and what a PR says first are under [What an agent decides](#what-an-agent-decides-g13). | A | review; PR template; `cargo xtask guard` (the test edits it leaves to the agent) |
+| G13 | An agent settles the questions the design leaves open, except those that are the contributor's: what someone using Continual sees or writes, where something lives, a rule or a check's configuration, what an existing test expects, two goals or rules that pull apart, and an answer another open ticket depends on. A question of the contributor's met while building does not stop the work, unless it is one of direction (G14): the agent builds its best answer and opens a draft PR with the question first. The lists in full, the goals the agent picks by and what a PR says first are under [What an agent decides](#what-an-agent-decides-g13). | A | review; PR template; `cargo xtask guard` (the test edits it leaves to the agent) |
+| G14 | The contributor looks at every change that falls under the list of [What needs the contributor](#what-needs-the-contributor-g14), and at every one the agent cannot place. The agent goes through the list before it starts: with no question it starts without waiting, and with one it asks loudly and starts nothing until the answer comes. It goes through the list again when the change is ready, and the PR says first whether it needs the contributor. | A | review; PR template |
 
 ### What an agent decides (G13)
 
@@ -402,14 +402,15 @@ What follows from the two lists:
   under Decisions in the area's design document, with the ways it rejected. The second is
   a reading the agent settled where a ticket, the design or a rule read two ways. A name, a
   shape inside one crate or the layout of a test is neither.
-- **A question of the contributor's** that is known when a task is chosen is settled with
-  the contributor before the work starts. One the agent meets, in the ticket or while
-  building, does not stop it: it finishes the task on its best answer and opens the pull
-  request as a draft, with the question first in its description. The best answer is built
-  in full, a changed port or a new crate included, since nothing merges before the
-  contributor answers there. Until then the question stands under Open questions in the
-  area's design document with the answer that is built, and under "Carried over" in any
-  other ticket that depends on it (K10). The agent reworks what the answer changes.
+- **A question of the contributor's** that is known before the work starts, when the task is
+  chosen or when the agent reads its ticket, is settled with the contributor first, and the
+  agent starts nothing until then (G14). One the agent meets while building does not stop it,
+  unless it is one of direction (G14): it finishes the task on its best answer and opens the
+  pull request as a draft, with the question first in its description. The best answer is
+  built in full, a changed port or a new crate included, since nothing merges before the
+  contributor answers there. Until then the question stands under Open questions in the area's
+  design document with the answer that is built, and under "Carried over" in any other ticket
+  that depends on it (K10). The agent reworks what the answer changes.
 - **A blocker** is what keeps a task from being done and is not the agent's to remove. It
   ends in a draft pull request too, with the blocker first, before the headings of the
   description's first section: the agent builds everything else, fixes nothing outside its
@@ -437,24 +438,89 @@ What follows from the two lists:
   after that is flagged: an unknown, such as what only another person or a machine out of
   the agent's reach can show, or an ambiguity, two readings that none of the goals tells
   apart.
-- **The pull request says first what the contributor answers and confirms.** Its
-  description starts with a section of its own, never left out, with a heading each for the
-  open questions, the unknowns, the ambiguity, the decisions the agent made and the guard's
-  findings. A heading with nothing under it says "None", so that an empty one is a
-  statement and not an omission. An open question or a decision is explained in full, so
-  that the contributor answers from the description alone: the problem as an example, every
-  way the agent weighed with its costs, the way it built and why, what in the change rests
-  on it, and what the contributor is asked to do. An unknown or an ambiguity says what
-  rests on it and what would show it wrong. A blocker, an open question, or an unknown that
-  the change's correctness rests on makes the pull request a draft, and nothing else does.
-  Once what made it a draft is settled, the agent rewrites the item and marks the pull
-  request ready. The one line the agent says when the pull request is open (R1) counts
-  them, such as "draft: 1 open question, 2 unknowns" or "draft: 1 blocker".
+- **The pull request says first what the contributor answers and confirms.** Its description
+  starts with a section of its own, never left out. It says whether the change needs the
+  contributor (G14), and then has a heading each for the open questions, the unknowns, the
+  ambiguity, the decisions the agent made and the guard's findings. A heading with nothing
+  under it says "None", so that an empty one is a statement and not an omission. An open
+  question or a decision is explained in full, so that the contributor answers from the
+  description alone: the problem as an example, every way the agent weighed with its costs,
+  the way it built and why, what in the change rests on it, and what the contributor is
+  asked to do. An unknown or an ambiguity says what rests on it and what would show it
+  wrong. A blocker, an open question, or an unknown that the change's correctness rests on
+  makes the pull request a draft, and nothing else does. Once what made it a draft is
+  settled, the agent rewrites the item and marks the pull request ready. The one line the
+  agent says when the pull request is open (R1) counts them, such as "draft: 1 open
+  question, 2 unknowns" or "draft: 1 blocker".
 
 A ticket written before this rule may say to ask the contributor before an edit that only
 lets a test compile, or that a task settles a question with the contributor. Read the first
-as the agent's edit to make and name, and the second as a question of the contributor's:
-settled before the work starts, or built on a best answer and asked in the pull request.
+as the agent's edit to make and name, and the second as a question of the contributor's,
+settled before the work starts (G14).
+
+### What needs the contributor (G14)
+
+A change needs the contributor when one of these holds, or when the agent cannot tell whether
+one does:
+
+1. **Another direction.** It changes the vision, the scope or the order of the work: an edit to
+   `VISION.md`, an epic or a story added or dropped, another goal for a ticket.
+2. **An unplanned feature.** It adds a feature, such as a command or a check, that neither
+   `VISION.md` nor a design document describes. An edge case of a behaviour they do describe is
+   not one.
+3. **A misfit.** The task asks for what the vision, a rule or an earlier answer of the
+   contributor rules out. Two rules that pull apart are a question of G13 (5) instead.
+4. **An uncertain requirement.** What the change must do reads two ways and nothing written
+   picks one, even when the goals of G13 do.
+5. **Blast radius.** It changes a library crate, an existing port or more than one core, it
+   changes an existing public type of a core so that code using it has to change too, or it
+   adds a crate. What it reaches counts, not its number of lines.
+6. **The rules.** `cargo xtask guard` reports a finding. A change to this list is one.
+7. **Hard to undo.** It releases or publishes something, or breaks a released flag, exit code
+   or configuration key.
+8. **Security.** It touches a secret, what CI is permitted to do, or which commands Continual
+   runs and with what rights, or it adds an external dependency.
+9. **Unproven.** A check fails, or a blocker, an open question or an unknown stands.
+10. **The contributor stepped in.** They asked to review it, or a comment of theirs has no
+    answer.
+
+Items 1 to 3 are the questions of direction.
+
+What follows from the list:
+
+- **Written means written on `main`**: in `VISION.md`, this file, a design document or an
+  earlier answer of the contributor. A ticket alone settles no feature and no behaviour, since
+  its design is in the documents (K6), and neither does what the change itself writes. An
+  answer the contributor gives while the task is built counts once it is given, and the PR
+  quotes it.
+- **The goals of G13 are not a written answer.** Where they alone pick, a question of the
+  contributor's stays an open question, in a draft. A reading of the requirement is the
+  agent's decision, listed as one, and the change needs the contributor for it (4).
+- **A behaviour that someone using Continual sees** does not need the contributor when
+  something written settles it, by the test of G13, and the agent names what did.
+- **Before the work starts, the agent goes through the list.** It looks for questions of
+  direction and for questions of the contributor's (G13) that nothing written settles. With
+  none, it says the goal of the task, the line of the vision or the design it serves, what it
+  will touch, and that it has no questions, and starts without waiting. With one, it asks and
+  starts nothing until the contributor answers: no edit and no best answer. What is settled,
+  such as a crate the design names, is not asked, though the finished change may still need
+  the contributor. What G13 leaves to the agent, such as a name, is never asked.
+- **The agent asks loudly.** The questions stand alone in a message, each with an example of
+  the problem, the ways to settle it with their costs, and a suggestion. No answer is not a
+  yes. A session that nobody watches asks in the same way, ends its turn, and goes on when it
+  is resumed with the answer.
+- **An agent never defines direction.** It may propose one. A question of direction that it
+  meets while building gets no best answer, neither built nor written down as settled. The
+  agent stops there: it commits what it has built that does not rest on the question, and
+  opens a draft PR with the question first.
+  A task that turns out to be more than 3 points (K9) is such a question. Any other question
+  of the contributor's that it meets then is built on a best answer (G13), and other work it
+  finds becomes a ticket (K10).
+- **The PR says first whether it needs the contributor**: "Yes", with each item that holds and
+  why, or "No", with what settled each doubt. The line that announces the PR (R1) says so too,
+  such as "needs you: blast radius". Only the contributor merges either way (R1): a "No" tells
+  them that nothing in the change waits for their judgement. An agent never splits a change,
+  or words it, to keep it off the list.
 
 ## 5. Placement procedure
 
