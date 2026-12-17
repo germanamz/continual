@@ -76,6 +76,7 @@ app's access away, revoke its key or uninstall it, on the app's pages.
 | `cargo xtask arch` | Crate dependency rules, and the import rules of cores and library crates |
 | `cargo xtask guard` | Changes to existing tests and gates that need a contributor's approval |
 | `cargo xtask attribution --file <msg>` | Rejects AI attribution in a commit message |
+| `cargo publish --workspace --dry-run` | The dry run of publishing every product crate, as CI runs it. Add `--allow-dirty` while changes are not committed |
 
 ## Task sessions
 

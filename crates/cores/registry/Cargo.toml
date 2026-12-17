@@ -6,10 +6,9 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish = false
 
 [dependencies]
-continual-vocabulary = { path = "../../libraries/vocabulary" }
+continual-vocabulary.workspace = true
 
 [lints]
 workspace = true

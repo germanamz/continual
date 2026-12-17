@@ -3,7 +3,7 @@ type: ticket
 title: Say which program a file on the PATH hides
 points: 1
 priority: low
-status: pending
+status: completed
 ---
 
 # Say which program a file on the PATH hides

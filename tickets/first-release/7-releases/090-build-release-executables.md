@@ -21,6 +21,15 @@ product crates to crates.io.
 [Distribution: behaviour](../../../docs/distribution.md#behaviour) and
 [design](../../../docs/distribution.md#design).
 
+## Carried over
+
+- `cargo publish --workspace` publishes the product crates in dependency order by itself and
+  passes over `xtask`, which sets `publish = false`. CI's dry run is that command with
+  `--dry-run` ([Distribution: the product crates](../../../docs/distribution.md#the-product-crates)).
+- A product crate that sets `publish = false` is passed over too, without an error: the
+  tests in `xtask/tests/publish.rs` are what fails then, and the release workflow does not
+  run them.
+
 ## Behaviours to test
 
 - A created release builds `continual` for Linux x86-64 and ARM64, macOS x86-64 and ARM64,

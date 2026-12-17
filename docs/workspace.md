@@ -329,7 +329,10 @@ configuration.
 - `[workspace.package]` sets version 0.1.0, edition 2024, `rust-version = "1.99"` and the
   Apache-2.0 license for every crate. The workspace uses resolver 3.
 - `[workspace.dependencies]` pins each shared dependency's version once, and every crate sets
-  `[lints] workspace = true` so the workspace lints apply everywhere.
+  `[lints] workspace = true` so the workspace lints apply everywhere. It also names each
+  product crate that another depends on, `continual-engine` and `continual-vocabulary` so
+  far, by its path and by the workspace's version
+  ([Distribution](distribution.md#the-product-crates)).
 - `Cargo.lock` is committed, because the workspace ships binaries.
 - `.cargo/config.toml` defines `cargo xtask` as `cargo run --package xtask --`.
 

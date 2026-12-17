@@ -1,4 +1,5 @@
-# The same checks as `cargo xtask ci`, plus mutation testing on pull requests.
+# The same checks as `cargo xtask ci`, plus the dry run of publishing the product crates, and
+# mutation testing on pull requests.
 # Label and description changes run only pr-checks.yml. See CONVENTIONS.md.
 name: CI
 
@@ -35,6 +36,7 @@ jobs:
       - run: cargo xtask arch
       - run: cargo deny check
       - run: cargo machete
+      - run: cargo publish --workspace --dry-run
 
   test:
     strategy:
