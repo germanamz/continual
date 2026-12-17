@@ -28,6 +28,8 @@ The rules are in [CONVENTIONS.md](../CONVENTIONS.md): the design-document and ti
 - **Batch**: the tasks a contributor has agents build at the same time.
 - **Lead**: the session a contributor talks to about a batch. It proposes the batch, holds the
   sitting, starts the task sessions and resumes them.
+- **Agents' app**: the GitHub App that agents commit and act on GitHub as, so that GitHub tells
+  them from the contributor.
 - **Sitting**: the conversation before work starts, in which the contributor settles every
   question that is theirs to settle.
 
@@ -106,6 +108,33 @@ The full rule is R1. In practice:
 - A branch that has fallen behind is brought up to date by merging `main` into it. The merge
   commit's message follows R3 like any other, such as `chore: merge main`, and it is the one
   merge commit R3 allows. Force pushes stay blocked.
+
+### The agents' GitHub identity
+
+Agents commit, push, open pull requests and comment as the agents' app, and the contributor
+acts as themselves. A commit, a comment or a label then says by itself who it came from.
+
+- Every Bash command of a Claude Code session in this repository has git and gh act as the
+  app. The contributor's own terminal is not touched.
+- The app reaches this repository alone. It writes contents and pull requests, and reads checks
+  and Actions logs. It can change neither the repository's settings and rulesets nor the files
+  of `.github/workflows/`. A task that changes a workflow has its branch pushed by the
+  contributor.
+- A session starts by saying who it acts as. When it gets no token, because the app is not set
+  up on the machine or GitHub refuses it, it says why. Its commits and its writes to GitHub are
+  then refused, and never made as the contributor.
+- The commands that go back to the contributor's login are blocked: `gh auth login`, `switch`,
+  `token` and their like, and those that unset or replace what the session was given.
+
+Take a session on a machine where the app's key was revoked an hour ago. Its next push is
+refused. The agent runs `.claude/hooks/agent-app.sh`, which prints GitHub's answer, and tells
+the contributor.
+
+> Planned: [Count the approval label only from a person](../tickets/agent-identity/115-count-the-approval-label-only-from-a-person.md)
+
+The app could add the guard approval label, since GitHub has no permission for labels apart
+from the one for pull requests. So the guard's check counts the label only when a person
+added it.
 
 ### Building several tasks at once
 
@@ -380,11 +409,21 @@ agents follow whole.
 
 `.claude/settings.json` allows the plain forms of `git add`, `git commit`, `git push` and
 `gh pr create`, so they run without a prompt in every permission mode, asks before
-`gh pr merge`, and runs three hooks. They need `jq`. Without it, the Bash guard blocks every
-command, and the edit and stop hooks warn without blocking.
+`gh pr merge`, and runs four hooks. They need `jq`. Without it, the Bash guard blocks every
+command, the edit and stop hooks warn without blocking, and the session cannot act on GitHub.
 
-- `guard-bash.sh` (before every Bash command) blocks the commands listed above, `git stash`
-  among them, and asks before a merge. It raises no objection to a commit, a push or a
+- `agent-identity.sh` (when a session starts) writes the file that Claude Code runs before each
+  Bash command of the session. The file first gives git and gh credentials that work for
+  nothing, then replaces them with what `agent-app.sh` prints. It also has git reach GitHub
+  over HTTPS, with that token, whatever the remote's address says, since the contributor's SSH
+  key would push as the contributor.
+- `agent-app.sh` prints the app's token and the name and email of its commits. It signs a
+  request with the app's private key, has GitHub answer with a token that lasts an hour and
+  reaches this repository alone, and keeps the token until ten minutes before it expires. The
+  key, the app's client ID and the token are in `~/.config/continual-agent/`, outside the
+  repository (`README.md` has the setup).
+- `guard-bash.sh` (before every Bash command) blocks the commands listed above, `git stash` and
+  a return to the contributor's login among them, and asks before a merge. It raises no objection to a commit, a push or a
   pull-request creation, whatever form the command takes, and leaves them to Claude Code's
   permission rules. It keeps nothing between one command and the next. If the hook itself
   fails, the command is blocked.
@@ -596,6 +635,30 @@ contributor answered in review is rewritten there as what was asked and what was
 - **The generated Tusk mod is not committed.** Every Tusk upgrade rewrites it, and each
   contributor runs `tusk claude install` anyway to approve the MCP server.
 - **`tusk doctor` is not in CI**, since CI would need Tusk and Ollama installed.
+- **Agents act on GitHub as an app of their own.** Take a label on a pull request that
+  approves a change to the checks, and a comment that answers a question. While agents wrote
+  with the contributor's login, GitHub showed both as the contributor's, whoever wrote them.
+  Rejected: a second user account, whose password and keys last until somebody changes them,
+  where an app's token reaches one repository and lasts an hour; and a token of the
+  contributor's with fewer permissions, which still acts as the contributor.
+- **The app is the author of agents' commits.** The contributor's choice, so that the history
+  says who acted too. The contributor stays accountable by what they merge, and the app's name
+  credits no AI tool (R5). Rejected: the contributor as the author with the app only pushing,
+  which keeps the contributor's name on work they did not write.
+- **The app cannot change a workflow.** A branch of this repository runs its own copy of the
+  workflows, so an agent that could change one could give it more rights than the app has, and
+  write to the repository as GitHub's own bot. The cost: the contributor pushes the branch of a task
+  that changes one. Rejected: granting it and leaving it to the guard, which reports such a
+  change only after the workflow has run.
+- **A session with no token is refused, in place of falling back.** gh and git both look for
+  the contributor's login when they are given nothing. So the session is first given
+  credentials that work for nothing, and a script that fails, or is missing, leaves those in
+  place. Rejected: a warning, which an agent in the middle of a task reads past.
+- **The session gets its identity before each command, not once.** A token lasts an hour and a
+  session can last a day. The file that Claude Code runs before each Bash command asks for the
+  token each time, which takes about 25 milliseconds while the kept one is good. Rejected: the
+  `env` key of the settings, whose values Claude Code takes as written; and wrappers named
+  `git` and `gh` on the `PATH`, which a full path goes around.
 - **A question met while building is built on the agent's best answer.** Something that
   runs is better to reason from than a question alone, and a wrong pick costs one round of
   rework on a task of 3 points at most. It works only when the pull request explains the
@@ -724,11 +787,13 @@ contributor answered in review is rewritten there as what was asked and what was
 
 ## Open questions
 
-- Whether agents get a GitHub account of their own. Every session writes to GitHub as the
-  contributor, so GitHub cannot tell an agent's merge, or the guard approval label, from the
-  contributor's, and only the hooks and the rules hold an agent to them. With an account of
-  their own, `main` could require the contributor's approval where the list asks for it. It
-  costs a second account to keep, with its keys on each machine.
+- What the agents of a contributor who has not set the app up do. Their sessions are refused by
+  git and by GitHub until the app is there, and the app is one contributor's. Another one can
+  register an app of their own for their fork, and nobody has needed it yet.
+- Whether agents run as a user of their own on the machine. An agent runs as the contributor's
+  user, so it could still reach the contributor's SSH key and login if it set out to: the app
+  tells the two apart, and the hooks stop a slip, not an intent. Another user on the machine,
+  or a container, would close that, at the cost of a second setup of every tool.
 - What Continual's own harness mod does with a merge once it replaces the shell hooks. Its
   gate asks before every merge when `merge` is listed under `ask`
   ([Harness](harness.md#the-review-gate)), so an agent's merge of what needs no contributor

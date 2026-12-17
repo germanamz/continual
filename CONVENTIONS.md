@@ -569,7 +569,8 @@ question of the contributor's (G13).
 | R2 | **Guard label.** `cargo xtask guard` reports changes to existing test code (`#[test]` functions anywhere; in `tests/` files and `#[cfg(test)]` modules also helpers and file and module attributes), gate files, rule texts, library crates (H8), lint tables and new `#[expect]` attributes. Locally it warns, and the agent lists each finding in the PR. In CI it fails until a contributor adds the `guard-approved` label. Agents never add that label. |
 | R3 | **Conventional Commits.** Types `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`; optional scope; subject in the imperative, at most 72 characters, lowercase, no trailing period; no `fixup!` or WIP commits. The body explains why. One merge commit is allowed: `main` merged into a task's branch, which brings a branch that has fallen behind up to date. Its message follows this rule like any other, such as `chore: merge main`, so git's own "Merge branch 'main' into …" does not pass. Checked by `committed`, which holds a merge commit's message to the rule and does not tell which branch it merged; review does. |
 | R4 | **PR descriptions** fill every section of `.github/pull_request_template.md` in detail, including evidence and rule departures, and start with the section for the contributor (G13). The PR title follows R3. Squash merging makes the title and the description the commit on `main`, so the description is the change's entry in the log: it is kept true until the merge, and what the contributor answered in review is rewritten there as what was asked and what was answered. |
-| R5 | **No AI attribution** in commits, PRs, code or docs: no AI co-author trailers, session trailers or links, or "generated with" lines. Checked by `cargo xtask attribution`. |
+| R5 | **No AI attribution** in commits, PRs, code or docs: no AI co-author trailers, session trailers or links, or "generated with" lines. Checked by `cargo xtask attribution`. The app that authors an agent's commits (R6) names no AI tool, and is not attribution. |
+| R6 | **Agents' identity.** An agent commits, pushes and writes on GitHub as the agents' GitHub App, never as the contributor, in every session. The `agent-identity.sh` hook sets it up when a session starts, and `guard-bash.sh` blocks the commands that go back to the contributor's login. When git or GitHub refuses the app, the agent says so and stops: it never works around it. The app cannot change a file of `.github/workflows/`, so an agent whose task does leaves the push to the contributor. |
 
 ## 7. Enforcement map
 
@@ -589,7 +590,7 @@ question of the contributor's (G13).
 | Commit messages | `committed`, `cargo xtask attribution` (commits, PR title and description) | R3, R5 |
 | Line endings | `.gitattributes` (LF on every platform) | Q21 |
 | Git hooks | `lefthook.yml` | Q21, C1–C3, R3, R5 |
-| Claude Code hooks | `.claude/settings.json` | R1, G9, C1–C3, Q21 |
+| Claude Code hooks | `.claude/settings.json` | R1, R6, G9, C1–C3, Q21 |
 | Everything, in order | `cargo xtask ci`; GitHub Actions `.github/workflows/ci.yml` and `.github/workflows/pr-checks.yml` | all of the above |
 | Design documents and tickets | `tusk doctor`, with the rules, ticket workflow and `links-to` paths in `tusk.toml`; local only, since CI has no Tusk | K1, K4, K5, K7, K9 |
 

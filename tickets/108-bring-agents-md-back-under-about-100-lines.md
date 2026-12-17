@@ -29,8 +29,8 @@ The planned line on the size of `AGENTS.md` in
   of, so a shorter form is tried the same way before it replaces this one.
 - The file was 124 lines before the story "Build several tasks at once". Its tasks added
   how a branch takes `main`, the block on `git stash` and the section "What you decide".
-- "What needs the contributor", the short form of G14, then took the file to 164 lines, which
-  the counts above do not hold.
+- "What needs the contributor", the short form of G14, and the line on the agents' app then
+  took the file to 166 lines, which the counts above do not hold.
 - Every line is the short form of a rule of `CONVENTIONS.md`, so a line that goes is still
   held there. The path-scoped rules in `.claude/rules/` load when an agent touches matching
   files, and some lines of `AGENTS.md` say again what one of them says.

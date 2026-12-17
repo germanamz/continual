@@ -31,6 +31,34 @@ lefthook install          # pre-commit, commit-msg and pre-push hooks
 tusk claude install       # optional: the Tusk mod for Claude Code sessions
 ```
 
+### The agents' GitHub App
+
+Claude Code sessions in this repository act on GitHub as an app of their own, never as you
+([Workflow](docs/workflow.md#the-agents-github-identity)). Until it is set up, git and GitHub
+refuse what they do. The first three steps are done once, and the last two on each machine:
+
+1. [Register the app](https://github.com/settings/apps/new?name=continual-agent&description=The+agents+that+work+on+Continual&url=https%3A%2F%2Fgithub.com%2Fgermanamz%2Fcontinual&public=false&contents=write&pull_requests=write&checks=read&statuses=read&actions=read).
+   The link fills in the form: private, with no webhook, writing contents and pull requests and
+   reading checks, commit statuses and Actions. Leave the rest as it is and create it.
+2. On the app's page, note the client ID and generate a private key, which downloads as a
+   `.pem` file.
+3. Under "Install App", install it on your account with "Only select repositories", for this
+   repository.
+4. Put the key and the client ID where the sessions look for them:
+
+   ```sh
+   mkdir -p -m 700 ~/.config/continual-agent
+   mv ~/Downloads/continual-agent.*.private-key.pem ~/.config/continual-agent/private-key.pem
+   chmod 600 ~/.config/continual-agent/private-key.pem
+   echo '<client ID>' > ~/.config/continual-agent/client-id
+   ```
+
+5. Check it, without printing the token:
+   `.claude/hooks/agent-app.sh > /dev/null && echo "the app is set up"`.
+
+A session that was open before starts acting as the app when it is started again. To take the
+app's access away, revoke its key or uninstall it, on the same pages.
+
 ## Commands
 
 | Command | What it does |

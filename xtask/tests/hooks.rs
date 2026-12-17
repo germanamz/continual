@@ -345,6 +345,32 @@ fn ordinary_commands_pass_without_a_prompt() {
 }
 
 #[test]
+fn commands_that_go_back_to_the_contributors_login_are_blocked() {
+    assert_blocked(&[
+        "unset GH_TOKEN && gh pr create --title x",
+        "unset GIT_CONFIG_COUNT; git push",
+        "env -u GH_TOKEN gh pr view 3",
+        "GH_TOKEN= gh pr comment 3 --body x",
+        "export GH_TOKEN=$(cat token)",
+        "GIT_CONFIG_COUNT=0 git commit -m x",
+        "gh auth token",
+        "gh auth switch --user someone",
+        "/opt/homebrew/bin/gh auth login",
+    ]);
+}
+
+#[test]
+fn commands_that_only_read_the_login_are_not_blocked() {
+    for command in [
+        "gh auth status",
+        "grep -rn GH_TOKEN .claude docs",
+        "git config user.name",
+    ] {
+        assert_eq!(bash(command).status.code(), Some(0), "{command}");
+    }
+}
+
+#[test]
 fn edits_to_non_rust_files_are_ignored() {
     let output = hook(
         "after-edit.sh",
