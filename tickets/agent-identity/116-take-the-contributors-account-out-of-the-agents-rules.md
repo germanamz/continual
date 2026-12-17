@@ -23,7 +23,9 @@ session writes to GitHub as the contributor, and work around it.
 
 - The `leading-a-batch` skill and its story count the comments a session was handed, since
   nothing on GitHub told an agent's reply from the contributor's comment. The author of a
-  comment now does, so a lead that starts afresh can tell which ones are new.
+  comment now does, so a lead that starts afresh can tell which ones are new. The API names
+  the app `german-agents[bot]`, of type `Bot`, while `gh pr view` prints it as
+  `german-agents` on a comment and `app/german-agents` as the author of a pull request.
 - The skill starts the sessions of a batch. A session that starts by saying that it cannot act
   on GitHub is told to the contributor, and not resumed until it is solved.
 - The tickets of the story "Let agents merge what needs no contributor" say that a merging

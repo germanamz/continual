@@ -24,7 +24,7 @@ The planned paragraph of
 
 - The guard's job in `.github/workflows/pr-checks.yml` hands the guard the names of the labels.
   GitHub's record of a pull request holds each label's adding with who did it, and says whether
-  that was a person or a bot.
+  that was a person or a bot. GitHub's API gives the app's own account the type `Bot`.
 - The app cannot push a change to a workflow, so the contributor pushes this task's branch.
 - A label that a person added and a bot added again counts by its last adding.
 - Continual's own guard check has the same gap. Whether it counts who added the label is the

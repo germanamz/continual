@@ -7,7 +7,7 @@ blocks:
 parent: tickets/agent-identity/113-have-agents-act-on-github-as-their-own-app
 points: 3
 priority: high
-status: active
+status: completed
 ---
 
 # Act on GitHub as the agents' app

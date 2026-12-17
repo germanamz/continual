@@ -649,7 +649,8 @@ contributor answered in review is rewritten there as what was asked and what was
 - **The app cannot change a workflow.** A branch of this repository runs its own copy of the
   workflows, so an agent that could change one could give it more rights than the app has, and
   write to the repository as GitHub's own bot. The cost: the contributor pushes the branch of a task
-  that changes one. Rejected: granting it and leaving it to the guard, which reports such a
+  that changes one. A branch that takes `main` is not held up, since GitHub lets the app push a
+  workflow that `main` already holds. Rejected: granting it and leaving it to the guard, which reports such a
   change only after the workflow has run.
 - **One app for the contributor's repositories, with a token for each.** The contributor uses
   the app on other projects too. Take two sessions, one in each of two repositories the app
