@@ -6,7 +6,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish = false
 
 [features]
 # Builds `test-tool`, the program the adapter's tests run as a tool. The tests enable it
@@ -19,7 +18,7 @@ path = "src/bin/test-tool.rs"
 required-features = ["test-tool"]
 
 [dependencies]
-continual-engine = { path = "../../cores/engine" }
+continual-engine.workspace = true
 # Lets `test-tool` hear a request to stop, a signal on Unix and a console event on Windows,
 # which the standard library cannot and `unsafe` code may not.
 ctrlc = { workspace = true, optional = true }

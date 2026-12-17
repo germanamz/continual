@@ -7,7 +7,7 @@ blocks:
 parent: tickets/first-release/7-releases/087-publish-continual-releases
 points: 2
 priority: medium
-status: pending
+status: completed
 ---
 
 # Prepare the crates for crates.io

@@ -19,6 +19,10 @@ This document describes how the checks work and why they are built this way.
   agent stuck. With `--ci --labels <list>` it fails unless the list holds `guard-approved`.
 - `cargo xtask mutants` is not part of `cargo xtask ci`, because it is slow. The definition of
   done requires it, and CI runs it on every pull request.
+- The dry run of publishing the product crates, `cargo publish --workspace --dry-run`, is not
+  part of `cargo xtask ci` either. CI runs it on every pull request and on every push to
+  `main` ([Distribution](distribution.md#the-product-crates)). Run by hand, it refuses a
+  working tree with changes that are not committed, unless it is given `--allow-dirty`.
 
 ## Design
 
@@ -211,7 +215,8 @@ hooks, and each runs in the worktree that commits or pushes.
 ### CI
 
 - `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. `lint` on Ubuntu runs
-  fmt, clippy, doc, comments, arch, deny and machete. `test` runs nextest with the `ci`
+  fmt, clippy, doc, comments, arch, deny and machete, and then the dry run of publishing the
+  product crates. `test` runs nextest with the `ci`
   profile and the doctests on Ubuntu, macOS and Windows. `coverage` runs on Ubuntu. On pull
   requests only, `mutants` runs with the full history and a 90-minute timeout.
 - `.github/workflows/pr-checks.yml` runs on pull requests, including when one is edited,
@@ -317,6 +322,14 @@ Continual is built.
   stays small. Rejected: `#[mutants::skip]` on each function, which adds a dependency and
   leaves code out of mutation testing with no change to a guarded file; and a second
   mutants job on Windows, which repeats the slowest check for one file.
+- **The dry run of publishing is a step of CI's `lint` job, and no step of `cargo xtask ci`.**
+  What it alone catches is rare: a product crate that names another without a version, or
+  one that does not build from its own package. The manifest tests, which `cargo xtask ci`
+  runs, catch a crate that cannot be published or that leaves out what crates.io shows. As
+  a step of `lint`, it adds no job to the checks that `README.md` names for the settings
+  of `main` to require. Rejected: a twelfth step of `cargo xtask ci`, which changes the
+  step list that the pipeline's tests pin, for a failure that few changes can cause; and a
+  job of its own, one more check to require of `main` for one command.
 - **Windows is in the test matrix** because Continual reads repositories on every platform,
   where path separators and line endings differ.
 - **Failing paths are proven by fixture tests, not by a throwaway pull request** with

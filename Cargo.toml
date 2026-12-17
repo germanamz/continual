@@ -22,6 +22,8 @@ repository = "https://github.com/germanamz/continual"
 [workspace.dependencies]
 cargo_metadata = "0.23"
 clap = { version = "4.6", features = ["derive"] }
+continual-engine = { path = "crates/cores/engine", version = "0.1.0" }
+continual-vocabulary = { path = "crates/libraries/vocabulary", version = "0.1.0" }
 ctrlc = { version = "3.5", features = ["termination"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 process-wrap = { version = "11.0", default-features = false, features = ["std", "job-object", "creation-flags"] }
