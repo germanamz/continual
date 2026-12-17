@@ -34,6 +34,16 @@ echo "url=$(git ls-remote --get-url git@github.com:some/repository.git)"
 printf 'protocol=https\nhost=github.com\n\n' | git credential fill
 "#;
 
+/// The contributor's own git configuration, which no session may use.
+const CONTRIBUTOR: &str = r#"
+[user]
+    name = Contributor
+    email = contributor@example.com
+[credential]
+    helper = "!f() { echo username=contributor; echo password=secret; }; f"
+"#;
+
+/// A contributor's machine, with a repository that holds the scripts.
 struct Machine {
     dir: TempDir,
 }
@@ -48,8 +58,34 @@ impl Machine {
         let curl = machine.path("bin/curl");
         fs::write(&curl, FAKE_CURL).expect("fake curl");
         fs::set_permissions(&curl, fs::Permissions::from_mode(0o755)).expect("executable");
+        fs::create_dir(machine.path("home")).expect("home directory");
+        fs::write(machine.path("home/.gitconfig"), CONTRIBUTOR).expect("git configuration");
+        machine.adds_the_repository("repository");
         machine.issues("first", "2999-01-01T00:00:00Z");
         machine
+    }
+
+    /// A repository of the same owner, with the scripts, that names the app's directory.
+    fn adds_the_repository(&self, name: &str) {
+        let hooks = self.path(name).join(".claude/hooks");
+        fs::create_dir_all(&hooks).expect("hooks directory");
+        for script in ["agent-app.sh", "agent-identity.sh"] {
+            let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../.claude/hooks");
+            fs::copy(source.join(script), hooks.join(script)).expect("script");
+        }
+        let app = self.path("app").display().to_string();
+        let url = format!("git@github.com:some/{name}.git");
+        self.git(name, &["init", "-q"]);
+        self.git(name, &["remote", "add", "origin", &url]);
+        self.git(name, &["config", "agents.appDirectory", &app]);
+    }
+
+    fn git(&self, repository: &str, arguments: &[&str]) {
+        let done = xtask::git::command(&self.path(repository))
+            .args(arguments)
+            .status()
+            .expect("git runs");
+        assert!(done.success());
     }
 
     /// A machine that holds the app's client ID and a key of its own.
@@ -82,21 +118,32 @@ impl Machine {
     }
 
     fn bash(&self, arguments: &[&str]) -> Command {
+        self.bash_in("repository", arguments)
+    }
+
+    fn bash_in(&self, repository: &str, arguments: &[&str]) -> Command {
         let path = std::env::var("PATH").expect("PATH");
         let mut command = Command::new("/bin/bash");
         command
             .args(arguments)
-            .current_dir(root())
+            .current_dir(self.path(repository))
             .env("PATH", format!("{}:{path}", self.path("bin").display()))
+            .env("HOME", self.path("home"))
             .env("FAKE", self.dir.path())
-            .env("CONTINUAL_AGENT_HOME", self.path("app"))
-            .env("CLAUDE_PROJECT_DIR", root())
+            .env("CLAUDE_PROJECT_DIR", self.path(repository))
             .env("CLAUDE_ENV_FILE", self.path("env"));
+        for variable in ["GIT_CONFIG_COUNT", "GIT_DIR", "GIT_INDEX_FILE", "GH_TOKEN"] {
+            command.env_remove(variable);
+        }
         command
     }
 
     fn app(&self) -> Output {
-        self.bash(&[".claude/hooks/agent-app.sh"])
+        self.app_in("repository")
+    }
+
+    fn app_in(&self, repository: &str) -> Output {
+        self.bash_in(repository, &[".claude/hooks/agent-app.sh"])
             .output()
             .expect("bash runs")
     }
@@ -112,12 +159,6 @@ impl Machine {
             .output()
             .expect("bash runs")
     }
-}
-
-fn root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("workspace root")
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -175,11 +216,7 @@ fn a_session_that_cannot_run_the_app_script_does_not_fall_back_either() {
 #[test]
 fn a_commit_without_the_app_is_refused() {
     let machine = Machine::without_the_app();
-    let script = format!(
-        "git init -q '{0}' && git -C '{0}' commit -q --allow-empty -m x",
-        machine.path("repository").display()
-    );
-    let output = machine.in_a_session(&script);
+    let output = machine.in_a_session("git commit -q --allow-empty -m x");
     assert!(!output.status.success());
     assert!(text(&output.stderr).contains("empty ident name"));
 }
@@ -215,7 +252,31 @@ fn the_token_is_asked_for_this_repository_alone() {
     assert!(machine.app().status.success());
     let calls = machine.calls();
     assert!(calls.contains("/app/installations/42/access_tokens"));
-    assert!(calls.contains(r#"{"repositories":["#), "{calls}");
+    assert!(
+        calls.contains(r#"{"repositories":["repository"]}"#),
+        "{calls}"
+    );
+}
+
+#[test]
+fn each_repository_the_app_serves_has_a_token_of_its_own() {
+    let machine = Machine::with_the_app();
+    machine.adds_the_repository("another");
+    assert!(text(&machine.app().stdout).contains("ghs_first"));
+    machine.issues("second", "2999-01-01T00:00:00Z");
+    assert!(text(&machine.app_in("another").stdout).contains("ghs_second"));
+    assert!(text(&machine.app().stdout).contains("ghs_first"));
+    assert!(machine.calls().contains(r#"{"repositories":["another"]}"#));
+}
+
+#[test]
+fn a_repository_that_names_no_app_is_told_where_to_set_it_up() {
+    let machine = Machine::with_the_app();
+    machine.git("repository", &["config", "--unset", "agents.appDirectory"]);
+    let output = machine.app();
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(text(&output.stdout), "");
+    assert!(text(&output.stderr).contains("agents.appDirectory"));
 }
 
 #[test]
@@ -230,7 +291,7 @@ fn the_app_proves_itself_with_its_key() {
         .expect("a bearer token");
     let verify = r#"
 decode() { local text; text=$(tr '_-' '/+'); while [ $((${#text} % 4)) -ne 0 ]; do text="$text="; done; openssl base64 -d -A <<<"$text"; }
-openssl rsa -in "$CONTINUAL_AGENT_HOME/private-key.pem" -pubout -out "$FAKE/public.pem" 2>/dev/null
+openssl rsa -in "$FAKE/app/private-key.pem" -pubout -out "$FAKE/public.pem" 2>/dev/null
 printf '%s' "${1##*.}" | decode > "$FAKE/signature"
 printf '%s' "${1%.*}" | openssl dgst -sha256 -verify "$FAKE/public.pem" -signature "$FAKE/signature"
 payload=${1#*.}
@@ -249,7 +310,7 @@ fn a_token_is_used_again_until_it_is_about_to_expire() {
     assert!(machine.app().status.success());
     machine.issues("second", "2999-01-01T00:00:00Z");
     assert!(text(&machine.app().stdout).contains("ghs_first"));
-    let cache = machine.path("app/session.json");
+    let cache = machine.path("app/tokens/some/repository.json");
     let old = fs::read_to_string(&cache).expect("cache");
     fs::write(&cache, old.replace("2999-", "2001-")).expect("cache");
     assert!(text(&machine.app().stdout).contains("ghs_second"));
@@ -259,7 +320,7 @@ fn a_token_is_used_again_until_it_is_about_to_expire() {
 fn only_the_contributors_user_can_read_the_token() {
     let machine = Machine::with_the_app();
     assert!(machine.app().status.success());
-    let mode = fs::metadata(machine.path("app/session.json"))
+    let mode = fs::metadata(machine.path("app/tokens/some/repository.json"))
         .expect("cache")
         .permissions()
         .mode();
@@ -274,7 +335,7 @@ fn a_token_that_cannot_be_made_leaves_nothing_to_act_with() {
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(text(&output.stdout), "");
     assert!(text(&output.stderr).contains("401"));
-    assert!(!machine.path("app/session.json").exists());
+    assert!(!machine.path("app/tokens/some/repository.json").exists());
 }
 
 #[test]

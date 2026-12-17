@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
 # Prints the exports that have git and gh act as the agents' GitHub App: a token for
 # this repository that lasts an hour, and the name and email of the app's commits.
-# It keeps the token beside the app's key and makes another one ten minutes before
-# it expires. On any failure it prints no export and says why on standard error.
+# The app can serve several repositories, so each one names the directory of the app's
+# key in git's configuration, and each has a token of its own there, kept until ten
+# minutes before it expires. On any failure it prints no export and says why on
+# standard error.
 # The line agent-identity.sh writes runs it before each Bash command of a session.
 # See README.md ("The agents' GitHub App"). Written for bash 3.2, the version macOS
 # ships.
 set -euo pipefail
 umask 077
 
-home=${CONTINUAL_AGENT_HOME:-$HOME/.config/continual-agent}
-key=$home/private-key.pem
-client_id=$home/client-id
-session=$home/session.json
-
 fail() {
   echo "agent-app.sh: $1. See README.md, \"The agents' GitHub App\"." >&2
   exit 1
+}
+
+configured() {
+  git -C "$(dirname "$0")" config --get "$@"
 }
 
 still_good() {
@@ -52,17 +53,9 @@ header = "X-GitHub-Api-Version: 2022-11-28"
 EOF
 }
 
-repository() {
-  local url
-  url=$(git -C "$(dirname "$0")" config --get remote.origin.url)
-  url=${url##*github.com[:/]}
-  printf '%s' "${url%.git}"
-}
-
 # bash leaves `set -e` off in a function called before `||`, so each step returns by hand.
 make_session() {
-  local jwt installation granted token slug bot draft repository
-  repository=$(repository) || return 1
+  local jwt installation granted token slug bot draft
   jwt=$(json_web_token) || return 1
   installation=$(github "$jwt" "/repos/$repository/installation") || return 1
   granted=$(github "$jwt" "/app/installations/$(jq -r .id <<<"$installation")/access_tokens" \
@@ -70,7 +63,8 @@ make_session() {
   token=$(jq -r .token <<<"$granted")
   slug=$(jq -r .app_slug <<<"$installation")
   bot=$(github "$token" "/users/$slug%5Bbot%5D") || return 1
-  draft=$(mktemp "$home/session.XXXXXX") || return 1
+  mkdir -p "${session%/*}" || return 1
+  draft=$(mktemp "$session.XXXXXX") || return 1
   printf '%s\n%s\n' "$granted" "$bot" | jq -s --arg name "${slug}[bot]" '
     {
       token: .[0].token,
@@ -81,9 +75,16 @@ make_session() {
   mv "$draft" "$session"
 }
 
-for tool in jq openssl curl; do
+for tool in git jq openssl curl; do
   command -v "$tool" >/dev/null 2>&1 || fail "it needs $tool"
 done
-[ -f "$key" ] && [ -f "$client_id" ] || fail "the agents' GitHub App is not set up in $home"
+app=$(configured --type=path agents.appDirectory) || fail "git's agents.appDirectory does not say where the agents' GitHub App is"
+key=$app/private-key.pem
+client_id=$app/client-id
+[ -f "$key" ] && [ -f "$client_id" ] || fail "the agents' GitHub App is not set up in $app"
+url=$(configured remote.origin.url) || fail "the repository has no remote named origin"
+repository=${url##*github.com[:/]}
+repository=${repository%.git}
+session=$app/tokens/$repository.json
 still_good || make_session || fail "GitHub gave no token"
 print_exports

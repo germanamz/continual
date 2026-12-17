@@ -116,10 +116,10 @@ acts as themselves. A commit, a comment or a label then says by itself who it ca
 
 - Every Bash command of a Claude Code session in this repository has git and gh act as the
   app. The contributor's own terminal is not touched.
-- The app reaches this repository alone. It writes contents and pull requests, and reads checks
-  and Actions logs. It can change neither the repository's settings and rulesets nor the files
-  of `.github/workflows/`. A task that changes a workflow has its branch pushed by the
-  contributor.
+- The app can serve several repositories, and a session's token reaches the session's own
+  alone. It writes contents and pull requests, and reads checks and Actions logs. It can
+  change neither the repository's settings and rulesets nor the files of `.github/workflows/`.
+  A task that changes a workflow has its branch pushed by the contributor.
 - A session starts by saying who it acts as. When it gets no token, because the app is not set
   up on the machine or GitHub refuses it, it says why. Its commits and its writes to GitHub are
   then refused, and never made as the contributor.
@@ -420,8 +420,9 @@ command, the edit and stop hooks warn without blocking, and the session cannot a
 - `agent-app.sh` prints the app's token and the name and email of its commits. It signs a
   request with the app's private key, has GitHub answer with a token that lasts an hour and
   reaches this repository alone, and keeps the token until ten minutes before it expires. The
-  key, the app's client ID and the token are in `~/.config/continual-agent/`, outside the
-  repository (`README.md` has the setup).
+  key, the app's client ID and a token for each repository are in a directory outside the
+  repository, which the machine's git configuration names as `agents.appDirectory`
+  (`README.md` has the setup).
 - `guard-bash.sh` (before every Bash command) blocks the commands listed above, `git stash` and
   a return to the contributor's login among them, and asks before a merge. It raises no objection to a commit, a push or a
   pull-request creation, whatever form the command takes, and leaves them to Claude Code's
@@ -650,6 +651,13 @@ contributor answered in review is rewritten there as what was asked and what was
   write to the repository as GitHub's own bot. The cost: the contributor pushes the branch of a task
   that changes one. Rejected: granting it and leaving it to the guard, which reports such a
   change only after the workflow has run.
+- **One app for the contributor's repositories, with a token for each.** The contributor uses
+  the app on other projects too. Take two sessions, one in each of two repositories the app
+  serves: with one kept token, the second would act with a token that does not reach its
+  repository. So each repository has a token of its own, and the directory of the app's key is
+  named by the machine's git configuration, which every worktree reads and nobody commits.
+  Rejected: a path in the scripts, which is one contributor's; and a file of settings that git
+  ignores, which a new worktree does not have.
 - **A session with no token is refused, in place of falling back.** gh and git both look for
   the contributor's login when they are given nothing. So the session is first given
   credentials that work for nothing, and a script that fails, or is missing, leaves those in
@@ -793,7 +801,9 @@ contributor answered in review is rewritten there as what was asked and what was
 - Whether agents run as a user of their own on the machine. An agent runs as the contributor's
   user, so it could still reach the contributor's SSH key and login if it set out to: the app
   tells the two apart, and the hooks stop a slip, not an intent. Another user on the machine,
-  or a container, would close that, at the cost of a second setup of every tool.
+  or a container, would close that, at the cost of a second setup of every tool. The same
+  user reads the app's key, so a session could also ask for a token of another repository the
+  app serves.
 - What Continual's own harness mod does with a merge once it replaces the shell hooks. Its
   gate asks before every merge when `merge` is listed under `ask`
   ([Harness](harness.md#the-review-gate)), so an agent's merge of what needs no contributor

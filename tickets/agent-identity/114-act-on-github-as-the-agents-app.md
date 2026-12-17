@@ -35,6 +35,7 @@ as the agents' app, and never as the contributor.
 - A session's git and gh use the app's token, name and email, over HTTPS.
 - A session with no app, no token or no script never uses the contributor's login, and its
   commits are refused.
+- Two repositories that the app serves each have a token of their own.
 - A token is asked for this repository alone, is used again until ten minutes before it
   expires, and is readable by the contributor's user alone.
 - A session starts by saying who it acts as, or why it cannot.

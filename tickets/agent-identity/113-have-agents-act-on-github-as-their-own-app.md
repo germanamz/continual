@@ -26,7 +26,8 @@ its [decisions](../../docs/workflow.md#decisions) and
 What the design leaves to the tasks.
 
 - The contributor answered three questions before the story started. The app is the author of
-  agents' commits. The app cannot change a workflow. The app is called `continual-agent`.
+  agents' commits. The app cannot change a workflow. The app is the contributor's
+  `german-agents`, which other projects will use too.
 - The app's permissions on this repository: contents and pull requests, write; checks, commit
   statuses and Actions, read. GitHub adds reading metadata by itself.
 
