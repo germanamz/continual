@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # PreToolUse hook for Bash. Blocks commands that skip the project's checks or that
-# only a contributor may run, blocks git stash, which every worktree shares, and
-# asks the contributor before a pull request is merged, whatever form the command
-# takes. It answers nothing for a commit, a push or a pull-request creation, so
-# Claude Code's permission rules decide, and it keeps nothing between one command
-# and the next. See AGENTS.md. Written for bash 3.2, the version macOS ships.
+# only a contributor may run, blocks git stash, which every worktree shares, blocks
+# going back from the agents' GitHub App to the contributor's login, and asks the
+# contributor before a pull request is merged, whatever form the command takes. It
+# answers nothing for a commit, a push or a pull-request creation, so Claude Code's
+# permission rules decide, and it keeps nothing between one command and the next.
+# See AGENTS.md. Written for bash 3.2, the version macOS ships.
 set -euo pipefail
 set -f
 
@@ -28,6 +29,11 @@ block_stash() {
   exit 2
 }
 
+block_login() {
+  echo "Blocked: agents act on GitHub as their own app, never as the contributor. When GitHub refuses the app, run .claude/hooks/agent-app.sh to see why, and tell the contributor (docs/workflow.md)." >&2
+  exit 2
+}
+
 no_verify="--no-verify skips the git hooks"
 force_push="force pushes rewrite shared history"
 merge="only a contributor merges a pull request"
@@ -42,6 +48,10 @@ esac
 lefthook_off='lefthook=["'"'"']?(0|false)'
 if [[ "$lower" =~ $lefthook_off ]]; then
   block "disabling lefthook skips the git hooks"
+fi
+app_off='(unset|-u)[[:space:]]+([a-z_]+[[:space:]]+)*(gh_token|git_config_count)|(gh_token|git_config_count)='
+if [[ "$lower" =~ $app_off ]]; then
+  block_login
 fi
 
 is_no_verify_prefix() {
@@ -97,6 +107,11 @@ check_gh() {
   local i=1 args=("$@")
   case "${1:-}" in
     api) runs_gh_api=true ;;
+    auth)
+      case "${2:-}" in
+        login | logout | refresh | setup-git | switch | token) block_login ;;
+      esac
+      ;;
     pr)
       while [ "$i" -lt "${#args[@]}" ]; do
         case "${args[$i]}" in

@@ -157,6 +157,8 @@ bring a branch up to date, commit, then merge `main` into it. Force pushes stay 
   same form, such as `chore: merge main` (R3).
 - The PR description fills every section of `.github/pull_request_template.md` in detail.
 - No AI attribution in commits, PRs, code or docs.
+- You act on GitHub as the agents' app, never as the contributor (R6). When git or GitHub refuses
+  it, say so and stop. It cannot push a change to `.github/workflows/`: the contributor does.
 
 ## Definition of done
 
