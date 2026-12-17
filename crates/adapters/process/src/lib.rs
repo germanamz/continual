@@ -42,6 +42,9 @@ use request::StopRequest;
 /// file is the program it names, and as not launched when its directory is no
 /// directory or the platform does not launch the file, with a reason that starts with
 /// the path it is about, such as `/repository/check.sh: Permission denied (os error 13)`.
+/// A file that is not launched hides the next file the lookup would have taken, such
+/// as one of its name further along the `PATH`, and its reason then ends with that
+/// file: `; it hides /usr/bin/lint, the next file of that name`.
 ///
 /// A command that has not ended once its time limit is over is stopped and ends as
 /// timed out, whether its tool still runs or a process the tool started holds one of
